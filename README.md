@@ -20,10 +20,10 @@ npm run serve     # http://127.0.0.1:4180
 | `src/style.css` | The ruled page. Everything sits on a 32 pixel line |
 | `src/ctc.js`, `src/reader.js` | Figure 1: the reading rule, and drawing it |
 
-`facts.json` is copied from the data files in [Portfolio](https://github.com/John-C7/Portfolio), so a paper or a number is written once and both sites agree. The wording and design here are this page's own. To copy the facts by hand:
+`facts.json` is copied from the data files in [React-Vercel-Portfolio](https://github.com/John-C7/React-Vercel-Portfolio), so a paper or a number is written once and both sites agree. The wording and design here are this page's own. To copy the facts by hand:
 
 ```bash
-git clone https://github.com/John-C7/Portfolio portfolio
+git clone https://github.com/John-C7/React-Vercel-Portfolio portfolio
 npm run facts -- portfolio
 ```
 
