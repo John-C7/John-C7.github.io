@@ -1,0 +1,273 @@
+{
+  "person": {
+    "name": "John Charles JT",
+    "location": "Bangalore, India",
+    "email": "johncharlesjt2003@gmail.com",
+    "role": "Associate Engineer",
+    "company": "IG Group"
+  },
+  "links": {
+    "github": "https://github.com/John-C7",
+    "linkedin": "https://linkedin.com/in/john-charles-jt",
+    "kaggle": "https://www.kaggle.com/johnc710"
+  },
+  "papers": [
+    {
+      "title": "Comprehensive Study on Digitization of Handwritten Documents using OCR and LLM",
+      "venue": "Journal of Information Technology and Sciences (JOITS), MAT Journals",
+      "detail": "Vol. 11, Issue 1",
+      "date": "Jan 2025",
+      "isoDate": "2025-01",
+      "authors": "Priya Nandihal, John Charles JT, Alan Albuquerque, Akhil Pendyala, Chathur B R",
+      "abstract": "A framework that combines CNN-based image restoration, OCR and large language models to recover degraded, fragmented historical documents — denoising the scan, extracting text, then using LLMs to rebuild damaged or missing passages.",
+      "links": [
+        {
+          "label": "Read paper",
+          "href": "https://matjournals.net/engineering/index.php/JOITS/article/view/1367"
+        },
+        {
+          "label": "PDF",
+          "href": "https://matjournals.net/engineering/index.php/JOITS/article/download/1367/2082"
+        }
+      ]
+    },
+    {
+      "title": "Implementation of a Handwritten Document Digitization System Using Ensemble OCR and LLM Enhancement",
+      "venue": "ACN International Conference — DigitalXplore Proceedings",
+      "detail": "Pondicherry, India · pp. 11–19",
+      "date": "May 2025",
+      "isoDate": "2025-05",
+      "authors": "Dr. Priya Nandihal, John Charles JT, Alan Albuquerque, Akhil Pendyala, Chathur B R",
+      "abstract": "The system itself: a custom RCNN-CTC model trained on IAM, ensembled with EasyOCR, PaddleOCR and Tesseract, then refined by Gemini. CER falls from 15% to 5% and WER from 25% to 8%.",
+      "links": [
+        {
+          "label": "Proceedings",
+          "href": "https://digitalxplore.org/proceeding.php?pid=3076"
+        },
+        {
+          "label": "Abstract",
+          "href": "https://digitalxplore.org/abstract.php?pdf_id=11461"
+        }
+      ]
+    }
+  ],
+  "ocr": {
+    "table": {
+      "caption": "Conformer-CTC v3 against a fine-tuned 334M-parameter TrOCR. Lower is better.",
+      "head": [
+        "Test set",
+        "Conformer-CTC v3",
+        "TrOCR"
+      ],
+      "rows": [
+        [
+          "IAM, 2,915 lines, characters",
+          "4.84%",
+          "5.24%"
+        ],
+        [
+          "IAM, 2,915 lines, words",
+          "16.37%",
+          "13.00%"
+        ],
+        [
+          "Bentham, 1,084 lines, characters",
+          "2.95%",
+          "3.88%"
+        ],
+        [
+          "Hard-ASCII, 200 synthetic lines, characters",
+          "0.18%",
+          "28.27%"
+        ]
+      ],
+      "best": [
+        1,
+        2,
+        1,
+        1
+      ],
+      "note": "One training run, measured on 24 December 2026 (docs/findings.md). Not yet reproduced with the repository's separate scoring script. TrOCR wins on whole words on IAM. Hard-ASCII is a synthetic stress set for dates, codes and symbols, in a style the Conformer also trained on."
+    },
+    "more": "The papers report the first system on its own test set: character error fell from 15% to 7% with the ensemble and to 5% with LLM correction, and word error from 25% to 8%. Those numbers and the ones above come from different systems and data, so they can't be compared directly.",
+    "links": [
+      {
+        "label": "Code",
+        "href": "https://github.com/John-C7/Document-Digitization-OCR-LLM",
+        "kind": "github"
+      },
+      {
+        "label": "JOITS paper",
+        "href": "https://matjournals.net/engineering/index.php/JOITS/article/view/1367",
+        "kind": "paper"
+      },
+      {
+        "label": "ACN paper",
+        "href": "https://digitalxplore.org/proceeding.php?pid=3076",
+        "kind": "paper"
+      }
+    ],
+    "decisions": [
+      {
+        "choice": "A small CTC model instead of a large decoder",
+        "why": "It runs on a laptop CPU at about 60 to 80 ms a line, and CTC output stays tied to what is on the page.",
+        "cost": "The larger TrOCR still gets more whole words right on IAM."
+      },
+      {
+        "choice": "More data before more architecture",
+        "why": "Trained on IAM alone, the same model stayed at 12.6% character error. Pretraining on four datasets took it to 4.84%.",
+        "cost": "A longer, two-stage training run on a GPU."
+      },
+      {
+        "choice": "Constrain the LLM",
+        "why": "Correction is limited to flagged words, with numbers and names protected and an audit trail.",
+        "cost": "It fixes less than free rewriting would. Its gain on the new pipeline hasn't been measured yet."
+      },
+      {
+        "choice": "Keep the negative results",
+        "why": "A v4 design failed to learn and an n-gram rescorer made things worse. Both are written up in the repository, and neither is switched on.",
+        "cost": ""
+      }
+    ]
+  },
+  "projects": [
+    {
+      "id": "lastseen",
+      "title": "lastseen",
+      "kicker": "Home inventory · git as the database",
+      "visibility": "public",
+      "summary": "\"Where did I last see it?\", answered from history. Every sighting and trip is a commit in a private git repository, SQLite is a projection that can be rebuilt from it, and a probabilistic locator ranks where a lost thing is likely to be.",
+      "links": [
+        {
+          "label": "Code",
+          "href": "https://github.com/John-C7/home-inventory-agent",
+          "kind": "github"
+        }
+      ]
+    },
+    {
+      "id": "financial-tracker",
+      "title": "Financial Tracker",
+      "kicker": "Local-first finance · Indian tax engine",
+      "visibility": "private",
+      "summary": "A finance command center that runs entirely on 127.0.0.1: statement import with rollback, net worth and cashflow, an old-versus-new Indian tax comparison, and an MCP server that treats every AI agent as untrusted until told otherwise.",
+      "links": []
+    }
+  ],
+  "planned": [
+    {
+      "title": "proofgate",
+      "status": "Design and research plan. No code yet.",
+      "blurb": "Verifiable merge requests: business rules written once in Lean 4, and a merge queue that asks each change for evidence it keeps them, by proof, bounded check or property test."
+    }
+  ],
+  "hackathons": [
+    {
+      "title": "ForensicLens",
+      "kicker": "🥈 2nd Place · TechTonic 2024",
+      "summary": "A friendly web UI for the Volatility 3 memory-forensics framework. A Django REST backend runs Volatility plugins against memory dumps, stores analysis history, and serves results to a TypeScript front end — no CLI wrangling required.",
+      "links": [
+        {
+          "label": "Code",
+          "href": "https://github.com/John-C7/TechTonic-2B",
+          "kind": "github"
+        }
+      ]
+    },
+    {
+      "title": "ASL Recognition",
+      "kicker": "🥇 1st Place · Hack-A-League 2024",
+      "summary": "Real-time American Sign Language recognition in the browser: MediaPipe hand-landmark tracking feeds a TensorFlow gesture classifier behind a FastAPI inference backend, with a React front end.",
+      "links": [
+        {
+          "label": "Code",
+          "href": "https://github.com/H4cktivists/asl-web",
+          "kind": "github"
+        }
+      ]
+    }
+  ],
+  "education": [
+    {
+      "school": "Dayananda Sagar Academy of Technology and Management",
+      "degree": "B.E. Computer Science and Engineering",
+      "period": "2021 — 2025",
+      "score": "CGPA 9.0"
+    },
+    {
+      "level": "Class 12",
+      "school": "Christ Junior College",
+      "score": "94.16%",
+      "period": "2019 — 2021"
+    },
+    {
+      "level": "Class 10",
+      "school": "Christ ICSE School",
+      "score": "93.83%",
+      "period": ""
+    }
+  ],
+  "awards": [
+    {
+      "date": "Mar 2026",
+      "title": "Individual Performance Award",
+      "org": "IG Group",
+      "body": ""
+    },
+    {
+      "date": "Jul 2024",
+      "title": "2nd Place — Web Development",
+      "org": "TechTonic National Level Hackathon · DSATM",
+      "body": "Built ForensicLens, a web UI and plugin suite for the Volatility 3 memory-forensics framework."
+    },
+    {
+      "date": "Jun 2024",
+      "title": "Organiser — 24-hour Game Dev Hackathon",
+      "org": "No-Rage-Quit · DSATM",
+      "body": "Co-organised the Game-A-Thon and built its live dashboard."
+    },
+    {
+      "date": "Feb 2024",
+      "title": "1st Place — Hack-A-League",
+      "org": "Global Academy of Technology",
+      "body": "24-hour hackathon win with the real-time ASL recognition app."
+    },
+    {
+      "date": "Feb 2024",
+      "title": "3rd Place — OpenTechHunt",
+      "org": "IISc Bangalore",
+      "body": "Cybersecurity and encryption challenge."
+    },
+    {
+      "date": "Feb 2024",
+      "title": "Organiser — Capture the Flag",
+      "org": "DSATM",
+      "body": "Co-organised and hosted a CTF with 50+ participants."
+    },
+    {
+      "date": "Dec 2023",
+      "title": "Best Report Generation",
+      "org": "Enigma Web Dev Hackathon · JIT",
+      "body": "Prize for Web-Tutor, a one-on-one tutoring platform."
+    }
+  ],
+  "work": [
+    {
+      "company": "IG Group",
+      "role": "Associate Engineer",
+      "period": "Joined Sep 2025",
+      "lines": [
+        "Hands-on experience with AWS, Java and Node.js microservices, Spring Boot and Kafka, handling high-volume requests.",
+        "Agentic AI systems experience with Snyk and Wiz auto triage."
+      ]
+    },
+    {
+      "company": "Abhiyanta Arka LLP",
+      "role": "Software Intern",
+      "period": "Mar 2024 — Sep 2024",
+      "lines": [
+        "SolidWorks macros, backend automation APIs and website modernization."
+      ]
+    }
+  ]
+}

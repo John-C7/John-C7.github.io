@@ -1,0 +1,6 @@
+node_modules
+dist
+portfolio
+screenshots
+playwright-report
+test-results
