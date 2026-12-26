@@ -1,0 +1,60 @@
+name: Publish
+
+on:
+  push:
+    branches: [main]
+  schedule:
+    - cron: "17 2 * * *" # pick up new facts from Portfolio once a day
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: pages
+  cancel-in-progress: false
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v6
+      # Portfolio is public, so no token is needed. If it can't be read, or its data has changed
+      # shape, the facts already in this repository are used.
+      - name: Get Portfolio
+        id: portfolio
+        continue-on-error: true
+        uses: actions/checkout@v6
+        with:
+          repository: John-C7/Portfolio
+          path: portfolio
+          sparse-checkout: |
+            frontend/src/data
+            frontend/package.json
+          sparse-checkout-cone-mode: false
+          persist-credentials: false
+      - uses: actions/setup-node@v6
+        with:
+          node-version: 22
+      - name: Copy the newest facts
+        if: steps.portfolio.outcome == 'success'
+        run: npm run facts -- portfolio || echo "::warning::Portfolio's data has changed shape, so the saved facts were used."
+      - run: npm test
+      - run: npm run build
+      - uses: actions/upload-pages-artifact@v4
+        with:
+          path: dist
+
+  deploy:
+    needs: build
+    runs-on: ubuntu-latest
+    permissions:
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - id: deployment
+        uses: actions/deploy-pages@v4
