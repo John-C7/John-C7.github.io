@@ -1,18 +1,17 @@
-// Draws the 1200x630 sharing image from figure 1 of the built page: npm run build, then npm run og.
+// Draws the 1200x630 sharing image from the top of the built page: npm run build, npm run serve, then npm run og.
 import { chromium } from "@playwright/test";
 
+const READ = 0.62; // how far the red line has come
 const browser = await chromium.launch();
 const page = await browser.newPage({ viewport: { width: 1200, height: 630 }, reducedMotion: "reduce", colorScheme: "light" });
 await page.goto("http://127.0.0.1:4180/");
-await page.locator("#fig-1.live").waitFor();
+await page.locator('[data-state="read"]').waitFor();
 await page.addStyleTag({
-  content: `#theme, .nav, .controls, figcaption, .read, main > :not(#top) { display: none !important; }
-    .sheet { max-width: none; height: 630px; overflow: hidden; padding: 0 60px; } .sheet::before { left: 96px; }
-    .row { display: block; padding: 40px 0 0 76px; } h1 { font-size: 78px; line-height: 96px; } .lede { font-size: 34px; line-height: 48px; max-width: 900px; }
-    #fig-1 { margin-top: 32px; } #ink { font-size: 150px; } .board { height: 290px; } .board::before { display: none; } #ink { top: 20px; } #steps { top: 216px; font-size: 20px; }`,
+  content: `.bar, .intro, .proof, main > :not(#top) { display: none !important; }
+    #name { --w: 1064px !important; } .hero { min-height: 630px; padding: 150px 68px 0; }
+    .head { opacity: 1 !important; transform: translateX(${READ * 1064}px); }
+    h1 { background: linear-gradient(90deg, var(--title) ${READ * 100}%, var(--quiet) 0) text; color: transparent !important; }`,
 });
-// Laying the steps out again fits them to the larger ink.
-await page.locator("#words").evaluate((el) => { el.value = "read this slowly"; el.dispatchEvent(new Event("input")); });
-await page.locator("#position").evaluate((el) => { el.value = Math.round(el.max * 0.62); el.dispatchEvent(new Event("input")); });
+await page.evaluate(() => new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done))));
 await page.screenshot({ path: "static/og.png" });
 await browser.close();

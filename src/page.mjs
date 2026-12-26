@@ -39,55 +39,72 @@ export function jsonLd(f) {
   return JSON.stringify({ "@context": "https://schema.org", "@graph": [{ "@type": "ProfilePage", url: SITE, mainEntity: { "@id": me["@id"] } }, me, ...papers] }).replace(/</g, "\\u003c");
 }
 
-// Error rates here run from 0.18% to 28%, so the plot's scale is logarithmic, from 0.1% to 40%.
-const at = (v) => ((Math.log10(parseFloat(v)) + 1) / (Math.log10(40) + 1)) * 100;
+/** What the table shows, in words, but only while it still shows it. */
+export function finding(table) {
+  const size = table.caption.match(/(\d+M)-parameter TrOCR/)?.[1];
+  const wins = (unit, side) => table.rows.filter(([name]) => name.endsWith(unit)).every(([, a, b]) => (side ? parseFloat(b) < parseFloat(a) : parseFloat(a) < parseFloat(b)));
+  const words = table.rows.filter(([name]) => name.endsWith("words"));
+  const holds = size && table.rows.some(([name]) => name.endsWith("characters")) && wins("characters", 0) && words.length === 1 && words[0][0].startsWith("IAM") && wins("words", 1);
+  return holds ? `Fewer wrong characters than a ${size}-parameter TrOCR on every set. More wrong words on IAM.` : table.caption;
+}
 
-const row = (id, name, body, cls = "body") => `<section class="row" id="${id}" aria-labelledby="${id}-h">
-<header><h2 id="${id}-h">${name}</h2></header>
-<div class="${cls}">
-${body}
-</div>
-</section>`;
+// Error rates here run from 0.18% to 28%, so the chart's scale is logarithmic, from 0.1% to 40%.
+export const at = (v) => ((Math.log10(parseFloat(v)) + 1) / (Math.log10(40) + 1)) * 100;
+const near = (v) => v.toFixed(1);
+
+const STORY = [
+  ["A scan comes in", "Pages arrive crooked, stained and speckled. The first job is to find each line of writing and put a box around it."],
+  ["The line is cut out", "It is straightened, cleaned, turned to greyscale and scaled, so that every line is 64 pixels tall."],
+  ["It is read in slices", "Conformer-CTC v3 slides along the ink 4 pixels at a time and names a letter, or a blank, at every step. A line takes about 60 to 80 ms on a laptop CPU."],
+  ["Repeats merge, blanks drop out", "Merge the repeats, drop the blanks, and the text is left. The blanks are what keep two t’s in a row apart."],
+  ["A second engine gets a vote", "PP-OCRv6 reads the same line. The two readings are lined up and every word is voted on. Where they differ, the word is flagged, and LLM correction may touch flagged words only."],
+];
+export const STILL = { w: 720, h: 560 };
 
 export function page(f, css) {
   const { person, links, ocr } = f;
   const code = ocr.links.find((l) => l.kind === "github").href;
-  const bold = (authors) => people(authors).map((a) => (a === person.name ? `<b class="name">${esc(a)}</b>` : `<span class="name">${esc(a)}</span>`)).join(", ");
+  const authors = (list) => people(list).map((a) => (a === person.name ? `<b class="me">${esc(a)}</b>` : `<span class="who">${esc(a)}</span>`)).join(", ");
   const description = "John Charles JT researches handwriting recognition: two published papers, measured results for a compact model, and the systems built around them.";
+  const iam = ocr.table.rows.map((r) => [r[1], r[0].match(/^IAM, ([\d,]+) lines, characters$/)?.[1]]).find(([, n]) => n);
 
-  const papers = each(f.papers.map((p, i) => ({ ...p, n: i + 1 })), (p) => `<article class="item">
+  const story = each(STORY, ([title, text], i) => `<li class="step"><div class="say"><h3>${title}</h3><p>${text}</p></div><div class="still"><canvas role="img" aria-label="${title}, drawn"></canvas><noscript><img src="steps/${i + 1}.svg" width="${STILL.w}" height="${STILL.h}" loading="lazy" alt="${title}, drawn"></noscript></div></li>`);
+
+  const papers = each(f.papers.map((p, i) => ({ ...p, n: i + 1 })), (p) => `<article class="sheet">
+<p class="soft">${esc(p.venue.replace(" — ", ", "))}. ${esc(p.detail)}. ${esc(p.date)}.</p>
 <h3>${esc(p.title)}</h3>
-<p>${bold(p.authors)}</p>
-<p class="soft"><i>${esc(p.venue)}</i>. ${esc(p.detail)}. ${esc(p.date)}.</p>
-<p class="abstract">${esc(p.abstract)}</p>
-<p class="links">${each(p.links, (l) => `<a href="${esc(l.href)}">${esc(l.label)}<span class="sr">: ${esc(p.title)}</span></a>`)}</p>
-<details><summary>Cite<span class="sr"> ${esc(p.title)}</span></summary><pre tabindex="0" role="region" aria-label="BibTeX for paper ${p.n}">${esc(bibtex(p))}</pre><button data-copy hidden>Copy BibTeX</button></details>
+<p class="authors">${authors(p.authors)}</p>
+<p>${esc(p.abstract)}</p>
+<div class="actions">${each(p.links, (l, i) => `<a class="button${i ? "" : " full"}" href="${esc(l.href)}">${esc(l.label)}<span class="sr">: ${esc(p.title)}</span></a>`)}
+<details><summary class="button">Cite<span class="sr"> ${esc(p.title)}</span></summary><div class="cite"><pre tabindex="0" role="region" aria-label="BibTeX for paper ${p.n}">${esc(bibtex(p))}</pre><button class="button" data-copy hidden>Copy BibTeX</button></div></details></div>
 </article>`);
 
   const [, a, b] = ocr.table.head;
-  const results = `<p>${esc(ocr.table.caption)} The compact one is mine: small enough to read a line on a laptop CPU.</p>
-<table>
-<caption class="sr">${esc(ocr.table.caption)}</caption>
-<thead><tr><th scope="col">Test set</th><th class="plot" scope="col"><span class="sr">Both, drawn on a log scale</span><svg aria-hidden="true">${[0.1, 1, 10].map((v) => `<text x="${at(v).toFixed(1)}%" y="21">${v}%</text>`).join("")}</svg></th><th scope="col"><span class="key">${esc(a.replace("-CTC v3", ""))}</span></th><th scope="col"><span class="key b">${esc(b)}</span></th></tr></thead>
-<tbody>
-${each(ocr.table.rows.map((r, i) => [...r, ocr.table.best[i]]), ([name, x, y, best]) => `<tr><th scope="row">${esc(name)}</th><td class="plot" aria-hidden="true"><svg><line x1="0" x2="100%" y1="15.5" y2="15.5"/><rect x="${at(y).toFixed(1)}%" y="10" width="11" height="11" rx="2"/><circle cx="${at(x).toFixed(1)}%" cy="15.5" r="5.5"/></svg></td><td>${best === 1 ? `<b>${esc(x)}</b>` : esc(x)}</td><td>${best === 2 ? `<b>${esc(y)}</b>` : esc(y)}</td></tr>`)}
+  // Each value sits on the outer side of its dot, so that two close ones never cover each other.
+  const cell = (v, other, cls, best) => `<td role="cell" class="dot ${cls} ${parseFloat(v) < parseFloat(other) ? "left" : "right"}" style="--x:${near(at(v))};--mid:${near((at(v) + at(other)) / 2)}"><span>${best ? `<b>${esc(v)}</b>` : esc(v)}</span></td>`;
+  const chart = `<div class="chart"><table role="table">
+<caption>${esc(ocr.table.caption)}</caption>
+<thead role="rowgroup"><tr role="row"><th role="columnheader" scope="col"><span class="sr">Test set</span></th><th role="columnheader" scope="col" class="key a">${esc(a)}</th><th role="columnheader" scope="col" class="key b">${esc(b)}</th></tr></thead>
+<tbody role="rowgroup">
+${each(ocr.table.rows.map((r, i) => [...r, ocr.table.best[i]]), ([name, x, y, best]) => `<tr role="row" style="--from:${near(Math.min(at(x), at(y)))};--to:${near(Math.max(at(x), at(y)))}"><th role="rowheader" scope="row">${esc(name)}</th>${cell(x, y, "a", best === 1)}${cell(y, x, "b", best === 2)}</tr>`)}
 </tbody>
 </table>
-<p class="soft">${esc(ocr.table.note)}</p>
-<p class="soft">${esc(ocr.more)}</p>
-<p class="links">${link(code, "Code, findings and evaluation")} ${link(`${PORTFOLIO}#/case/ocr-llm`, "Architecture drawing")}</p>`;
+<p class="axis" aria-hidden="true">${[0.1, 1, 10].map((v) => `<span style="--x:${near(at(v))}">${v}%</span>`).join("")}</p></div>
+<p class="soft small">The scale is logarithmic: each mark is ten times the one before it.</p>`;
 
-  const choices = each(ocr.decisions, (d) => `<div class="item"><h3>${esc(d.choice)}</h3><p>${esc(d.why)}${d.cost ? ` <span class="soft">The price: ${esc(d.cost[0].toLowerCase() + d.cost.slice(1))}</span>` : ""}</p></div>`);
+  const choices = each(ocr.decisions, (d) => `<article class="choice"><h3>${esc(d.choice)}</h3><p>${esc(d.why)}</p>${d.cost ? `<p class="soft">The price: ${esc(d.cost[0].toLowerCase() + d.cost.slice(1))}</p>` : ""}${/v4 design.*n-gram rescorer/.test(d.why) ? `<p class="struck" aria-hidden="true"><span>v4 design</span><span>n-gram rescorer</span></p>` : ""}</article>`);
 
-  const projects = each(f.projects, (p) => `<article class="item"><h3>${esc(p.title)} <span class="kind">${p.visibility === "private" ? "private" : "open source"}</span></h3>
-<p>${esc(p.summary)}</p>
-<p class="links">${link(`${PORTFOLIO}#/case/${p.id}`, `${p.title}, drawn and explained`)} ${each(p.links, (l) => `<a href="${esc(l.href)}">${esc(l.label)}<span class="sr"> for ${esc(p.title)}</span></a>`)}</p></article>`)
-    + each(f.planned, (p) => `\n<article class="item"><h3>${esc(p.title)} <span class="kind">private</span></h3>\n<p>${esc(p.blurb)} <span class="soft">${esc(p.status)}</span></p></article>`)
-    + `\n<p class="gap">Shorter ones, from hackathons: ${f.hackathons.map((h) => `${link(h.links[0].href, h.title)} (${esc(h.kicker.replace(/^[^\w]+/, ""))})`).join(" and ")}. ${link(PORTFOLIO, "The rest are on my projects site")}.</p>`;
+  const caseLink = (p) => link(`${PORTFOLIO}#/case/${p.id}`, `${p.title}, drawn and explained`);
+  const projects = each(f.projects, (p) => `<article class="project"><h3>${esc(p.title)}</h3>
+<div><p>${esc(p.summary)}</p>
+<p class="links"><span class="kind">${p.visibility === "private" ? "Private" : "Open source"}</span> <span class="main">${caseLink(p)}</span> ${each(p.links, (l) => `<a href="${esc(l.href)}">${esc(l.label)}<span class="sr"> for ${esc(p.title)}</span></a>`)}</p></div></article>`)
+    + each(f.planned, (p) => `\n<article class="project"><h3>${esc(p.title)}</h3>\n<div><p>${esc(p.blurb)}</p><p class="links"><span class="kind">Private</span> <span class="soft">${esc(p.status)}</span></p></div></article>`)
+    + `\n<p class="more">Shorter ones, from hackathons: ${f.hackathons.map((h) => `${link(h.links[0].href, h.title)} (${esc(h.kicker.replace(/^[^\w]+/, "").replace(" · ", ", "))})`).join(" and ")}. ${link(PORTFOLIO, "The rest are on my projects site")}.</p>`;
 
-  const education = each(f.education, (e) => `<div class="item"><h3>${esc(e.degree || e.level)}</h3><p>${esc(e.school)}</p><p class="soft">${[e.score, e.period.replace(" — ", " to ")].filter(Boolean).map(esc).join(", ")}</p></div>`);
-  const awards = `<ol class="dated">${each(f.awards, (x) => `<li><span class="when">${esc(x.date)}</span><p>${esc(x.title.replace(" — ", ", "))}, <span class="soft">${esc(x.org)}</span></p></li>`)}</ol>`;
-  const work = each(f.work, (w) => `<div class="item"><h3>${esc(w.company)}</h3><p class="soft">${esc(w.role)}, ${esc(w.period.replace(" — ", " to ").replace("Joined", "joined"))}</p>${each(w.lines, (l) => `<p>${esc(l)}</p>`)}</div>`);
+  const education = each(f.education, (e) => `<li><h3>${esc(e.degree || e.level)}</h3><p>${esc(e.school)}</p><p class="soft">${[e.score, e.period.replace(" — ", " to ")].filter(Boolean).map(esc).join(", ")}</p></li>`);
+  const awards = each(f.awards, (x) => `<li><h3>${esc(x.title.replace(" — ", ", "))}</h3><p class="soft">${esc(x.org.replace(" · ", ", "))}, ${esc(x.date)}</p></li>`);
+  const work = each(f.work, (w) => `<li><h3>${esc(w.company)}</h3><p class="soft">${esc(w.role)}, ${esc(w.period.replace(" — ", " to ").replace("Joined", "joined"))}</p>${each(w.lines, (l) => `<p>${esc(l)}</p>`)}</li>`);
+  const column = (id, name, items) => `<section id="${id}" aria-labelledby="${id}-h"><h2 id="${id}-h">${name}</h2><ul>${items}</ul></section>`;
 
   return `<!doctype html>
 <html lang="en">
@@ -104,50 +121,121 @@ ${each(ocr.table.rows.map((r, i) => [...r, ocr.table.best[i]]), ([name, x, y, be
 <meta property="og:image" content="${SITE}og.png">
 <meta property="og:image:width" content="1200">
 <meta property="og:image:height" content="630">
-<meta property="og:image:alt" content="A ruled page with the words read this slowly in blue handwriting, read letter by letter">
+<meta property="og:image:alt" content="John Charles JT in blue-black handwriting on pink, with a red line part-way through reading it into print">
 <meta name="twitter:card" content="summary_large_image">
-<meta name="theme-color" content="#fbfcff" media="(prefers-color-scheme: light)">
-<meta name="theme-color" content="#10172b" media="(prefers-color-scheme: dark)">
+<meta name="theme-color" content="#f6bfb5" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#151b4a" media="(prefers-color-scheme: dark)">
 <link rel="icon" href="favicon.svg" type="image/svg+xml">
-<link rel="preload" href="fonts/stix.woff2" as="font" type="font/woff2" crossorigin>
-<link rel="preload" href="fonts/hand.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="preload" href="fonts/print.woff2" as="font" type="font/woff2" crossorigin>
 <style>${css}</style>
-<script>try{const t=localStorage.getItem("theme");if(t==="dark"||t==="light")document.documentElement.dataset.theme=t}catch{}</script>
+<script>document.documentElement.classList.add("js");try{const t=localStorage.getItem("theme");if(t==="dark"||t==="light")document.documentElement.dataset.theme=t}catch{}</script>
+<script type="module" src="main.js" onerror="document.documentElement.classList.remove('js')"></script>
+${["top", "ink", "reading", "pad", "paint", "pen", "glyphs", "story", "ctc", "prep"].map((m) => `<link rel="modulepreload" href="${m}.js">`).join("\n")}
 <script type="application/ld+json">${jsonLd(f)}</script>
 </head>
 <body>
 <a class="skip" href="#papers">Skip to the papers</a>
-<div class="sheet">
-<button id="theme" hidden>Dark page</button>
+<header class="bar">
+<a class="home" href="#top">John<span> Charles JT</span></a>
+<nav aria-label="Page">${link("#papers", "Papers")}${link("#results", "Results")}${link("#projects", "Projects")}${link("#contact", "Contact")}</nav>
+<button id="theme" hidden>Dark<span class="sr"> page</span></button>
+</header>
 <main>
-<div class="row" id="top">
-<header></header>
-<div class="wide">
-<h1>${esc(person.name)}</h1>
-<p class="lede body">I teach small models to read handwriting, and build the systems around them. By day I'm an ${esc(person.role)} at ${esc(person.company)} in ${esc(person.location.split(",")[0])}.</p>
-<nav aria-label="Page"><ul class="nav"><li>${link("#papers", "Papers")}</li><li>${link("#results", "Results")}</li><li>${link("#projects", "Projects")}</li><li>${link("#education", "Education")}</li><li>${link("#contact", "Contact")}</li></ul></nav>
+<section id="top" class="hero" aria-label="Introduction">
+<div id="name">
+<div class="ink" id="signature" aria-hidden="true"><span>John</span> <span>Charles</span> <span>JT</span><canvas></canvas></div>
+<h1>${person.name.split(" ").map((w) => `<span data-text="${esc(w)}">${esc(w)}</span>`).join(" ")}</h1>
+<div class="head" aria-hidden="true"></div>
+</div>
+<div class="intro">
+<p class="lede">I teach small models to read handwriting, and build the systems around them. By day I'm an ${esc(person.role)} at ${esc(person.company)} in ${esc(person.location.split(",")[0])}.</p>
+<p class="actions"><a class="button full" href="#papers">Read the papers</a> <a class="button" href="#reading">Watch it read a line</a></p>
+</div>
+<div class="proof"><p>${link("#papers", `${f.papers.length} published papers`)}</p>${iam ? `<p>${link("#results", `${iam[0]} character error on ${iam[1]} IAM test lines`)}</p>` : ""}<button id="again" hidden>Write it again</button></div>
+</section>
 
-<figure id="fig-1">
-<div class="board"><span id="ink" aria-hidden="true">read this slowly</span><div id="steps" aria-hidden="true"></div><div id="head" aria-hidden="true"></div></div>
-<p class="read" id="read">read this slowly</p>
-<div class="controls"><input type="range" id="position" min="0" max="1" value="0" aria-label="How far the line has been read"><button id="again">Read it again</button><label>Write your own <input id="words" type="text" maxlength="16" autocomplete="off" spellcheck="false" placeholder="your name"></label></div>
-<figcaption><b>Figure 1. Reading a line.</b> A recognition model slides along the ink and names a letter, or a blank, at every step. Merge the repeats, drop the blanks, and the text is left. The blanks are what keep two l's in a row apart. <i>The steps here are laid out from the words themselves, not predicted by my model. The merging rule is the real one.</i></figcaption>
-</figure>
+<section id="reading" aria-labelledby="reading-h">
+<div class="wrap opening">
+<h2 id="reading-h">What happens to one line of handwriting</h2>
+<div><p>How my recogniser reads a page, followed along a single line, in five steps.</p>
+<p class="soft small">Drawn for this page: the slices and the second engine's slip are not model output. The 64 pixels, the 4 pixel steps and the merging rule are the real ones.</p>
+<p><a class="quiet" href="#papers">Skip to the papers</a></p></div>
+</div>
+<div class="story">
+<div id="stage"><canvas role="img" aria-label="The line “every letter counts” is boxed on a stained page, cut out, read in slices, merged into text and checked against a second engine, as the steps describe"></canvas></div>
+<ol class="steps">
+${story}
+</ol>
+</div>
+</section>
+
+<section id="write" class="blot" aria-labelledby="write-h">
+<div class="wrap opening">
+<h2 id="write-h">Your turn</h2>
+<p>Write a line with a finger, a pen or a mouse. When you stop, it is cropped, turned to greyscale and scaled to 64 pixels, the size my model reads.</p>
+</div>
+<div class="wrap live">
+<div class="blank"><canvas id="sheet" role="img" aria-label="A sheet to write on. The text field below does the same for typed words."></canvas></div>
+<div class="tools"><button class="button" id="undo">Undo</button><button class="button" id="clear">Clear</button><label for="words">or type a line</label><input id="words" type="text" maxlength="24" autocomplete="off" autocapitalize="off" spellcheck="false"></div>
+<p id="said" role="status">&nbsp;</p>
+<div id="strip-room" tabindex="0" role="region" aria-label="The prepared line"><canvas id="strip" role="img"></canvas></div>
+<div id="follow"><input type="range" id="position" min="0" max="1" value="0" aria-label="How far the line has been read"><output id="read" for="position">&nbsp;</output></div>
+<p class="soft small">My model isn't running here. The height, the greys and the 4 pixel steps are what it works from, but the clean-up is simplified. Letters under a typed line are laid out from the words themselves, not predicted.</p>
+</div>
+<noscript><p class="wrap">Writing on this page needs JavaScript. The five pictures above show what would happen to your line.</p></noscript>
+</section>
+
+<section id="papers" class="desk" aria-labelledby="papers-h">
+<div class="wrap">
+<h2 id="papers-h">Papers</h2>
+<div class="sheets">
+${papers}
 </div>
 </div>
+</section>
 
-${row("papers", "Papers", papers)}
-${row("results", "Results", results, "wide body-wide")}
-${row("choices", "Choices, and what failed", choices)}
-${row("projects", "Projects", projects)}
-${row("education", "Education", education)}
-${row("awards", "Awards and organising", awards)}
-${row("work", "Work", work)}
-${row("contact", "Contact", `<p>Write to me about handwriting recognition, documents or either paper: ${link(`mailto:${person.email}`, person.email)}.</p>
-<p class="links">${link(links.github, "GitHub")} ${link(links.linkedin, "LinkedIn")} ${link(links.kaggle, "Kaggle")} ${link(PORTFOLIO, "Projects site")}</p>`)}
+<section id="results" class="inked" aria-labelledby="results-h">
+<div class="wrap">
+<h2 id="results-h"><span class="sr">Results: </span>${esc(finding(ocr.table))}</h2>
+<p class="under">The compact model is mine: small enough to read a line on a laptop CPU.</p>
+${chart}
+<div class="notes"><p>${esc(ocr.table.note)}</p><p>${esc(ocr.more)}</p></div>
+<p class="actions"><a class="button full" href="${esc(code)}">Code, findings and evaluation</a> <a class="button" href="${PORTFOLIO}#/case/ocr-llm">Architecture drawing</a></p>
+</div>
+</section>
+
+<section id="choices" aria-labelledby="choices-h">
+<div class="wrap">
+<h2 id="choices-h">Choices, and what failed</h2>
+<div class="choices">
+${choices}
+</div>
+</div>
+</section>
+
+<section id="projects" aria-labelledby="projects-h">
+<div class="wrap">
+<h2 id="projects-h">Projects</h2>
+${projects}
+</div>
+</section>
+
+<div class="wrap record">
+${column("education", "Education", education)}
+${column("awards", "Awards and organising", awards)}
+${column("work", "Work", work)}
+</div>
+
+<section id="contact" class="blot" aria-labelledby="contact-h">
+<div class="wrap">
+<h2 id="contact-h" class="sr">Contact</h2>
+<div class="ink" id="farewell" aria-hidden="true"><span>write</span> <span>to me</span><canvas></canvas></div>
+<p class="lede">About handwriting recognition, documents or either paper.</p>
+<p class="mail">${link(`mailto:${person.email}`, person.email)}</p>
+<p class="actions"><button class="button" data-copy="${esc(person.email)}" hidden>Copy the address</button> ${[[links.github, "GitHub"], [links.linkedin, "LinkedIn"], [links.kaggle, "Kaggle"], [PORTFOLIO, "Projects site"]].map(([href, text]) => `<a class="button" href="${esc(href)}">${text}</a>`).join(" ")}</p>
+</div>
+</section>
 </main>
-</div>
-<script type="module" src="reader.js"></script>
 </body>
 </html>
 `;

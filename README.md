@@ -1,6 +1,6 @@
 # john-c7.github.io
 
-The source of [john-c7.github.io](https://john-c7.github.io/): one page about my handwriting recognition research, drawn as a sheet of ruled paper. It has no framework and no runtime dependencies. My projects have [their own site](https://john-charles.vercel.app/).
+The source of [john-c7.github.io](https://john-c7.github.io/): one page about my handwriting recognition research, in blue-black ink on blotting-paper pink. Handwriting on the page is what was written, print is what has been read. It has no framework and no runtime dependencies. My projects have [their own site](https://john-charles.vercel.app/).
 
 ## Run it
 
@@ -17,8 +17,18 @@ npm run serve     # http://127.0.0.1:4180
 | --- | --- |
 | `facts.json` | Papers, results, projects, education, awards and work |
 | `src/page.mjs` | Turns the facts into the page, the citations and the structured data |
-| `src/style.css` | The ruled page. Everything sits on a 32 pixel line |
-| `src/ctc.js`, `src/reader.js` | Figure 1: the reading rule, and drawing it |
+| `src/style.css` | All of the look, light and dark |
+| `src/glyphs.js`, `src/pen.js` | Letters as pen strokes, and the pace a pen writes them at |
+| `src/ink.js`, `src/top.js` | The signature that is written and then read, and the last line of the page |
+| `src/ctc.js` | The merging rule and the 4 pixel steps |
+| `src/story.js` | "What happens to one line of handwriting": `frame(progress, size)` gives a list of shapes |
+| `src/paint.js`, `src/svg.mjs` | Those shapes on a canvas, or as SVG files for readers without JavaScript |
+| `src/reading.js` | Ties the story to the scroll, or to five still pictures when less motion is asked for |
+| `src/prep.js`, `src/pad.js` | "Your turn": the sheet, and the crop to 64 grey pixels |
+| `src/main.js` | Starts all of it, and holds the theme and copy buttons |
+| `scripts/ink.py` | Finds the pen strokes inside the handwriting font. Run it again only for new letters |
+
+`pen.js`, `ctc.js`, `story.js` and `prep.js` never touch the page, so `npm test` covers them without a browser.
 
 `facts.json` is copied from the data files in [React-Vercel-Portfolio](https://github.com/John-C7/React-Vercel-Portfolio), so a paper or a number is written once and both sites agree. The wording and design here are this page's own. To copy the facts by hand:
 
@@ -31,9 +41,9 @@ npm run facts -- portfolio
 
 ```bash
 npm ci
-npm test                              # the reading rule, the facts and the citations
+npm test                              # the drawings, the reading rule, the facts and the citations
 npx playwright install chromium       # once
-npm run build && npm run test:e2e     # desktop and phone, light and dark, with axe
+npm run build && npm run test:e2e     # desktop and phone, light and dark, with axe; pictures and video in screenshots/
 npm run og                            # redraws static/og.png while `npm run serve` runs
 ```
 
@@ -43,4 +53,4 @@ npm run og                            # redraws static/og.png while `npm run ser
 
 GitHub pauses scheduled workflows after 60 days without a commit here, and emails first. One click on the workflow's page turns the schedule back on.
 
-Fonts: STIX Two Text and La Belle Aurore, both under the SIL Open Font License (`fonts/`).
+Fonts: Atkinson Hyperlegible Next and La Belle Aurore, both under the SIL Open Font License (`fonts/`).
