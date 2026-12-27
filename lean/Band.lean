@@ -23,6 +23,11 @@ def step (b : Book) : Event → Book
   | .order p => if Inside b.ref p then { b with orders := p :: b.orders } else b
   | .move r => { ref := r, orders := b.orders.filter fun p => Inside r p }
 
+/-- The empty book keeps the rule. -/
+theorem empty_safe (ref : Int) : Safe { ref := ref, orders := [] } := by
+  intro p hp
+  cases hp
+
 /-- One event never breaks the rule. -/
 theorem step_safe (b : Book) (e : Event) (h : Safe b) : Safe (step b e) := by
   cases e with
@@ -45,6 +50,17 @@ theorem always_safe (events : List Event) : ∀ b, Safe b → Safe (events.foldl
   | nil => exact fun _ h => h
   | cons e _ ih => exact fun b h => ih _ (step_safe b e h)
 
-/-- Forget to cancel, and the rule is false: 105 waits, and the price drops to 90. -/
-theorem forgetting_breaks_it : ¬ Safe { ref := 90, orders := [105] } :=
-  fun h => absurd (h 105 (List.mem_singleton.mpr rfl)) (by decide)
+/-- The same exchange, but it forgets to cancel. -/
+def forgetful (b : Book) : Event → Book
+  | .move r => { b with ref := r }
+  | .order p => step b (.order p)
+
+/-- Now the rule can break: 105 waits, and the price drops from 100 to 90. -/
+theorem forgetting_breaks_it : ∃ b e, Safe b ∧ ¬ Safe (forgetful b e) := by
+  refine ⟨{ ref := 100, orders := [105] }, .move 90, ?_, ?_⟩
+  · intro p hp
+    cases hp with
+    | head => decide
+    | tail _ hp => cases hp
+  · intro h
+    exact absurd (h 105 (.head _)) (by decide)

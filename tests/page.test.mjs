@@ -83,6 +83,10 @@ test("the Lean on the page is the whole of the checked file, in order", () => {
   assert.equal(block.match(/class="note/g).length, 3);
   assert.equal(plain(block.replace(/<p class="note[\s\S]*?<\/p>/g, "")).replace(/^[^>]*>/, ""), lean);
   assert.doesNotMatch(lean, /\bsorry\b/);
+  assert.deepEqual([...block.matchAll(/The proof, (\d+) lines/g)].map((m) => Number(m[1])), [13, 3, 7]);
+  const named = [...html.split('<ol class="argument">')[1].split("</ol>")[0].matchAll(/<code>(\w+)<\/code>/g)].map((m) => m[1]);
+  assert.equal(named.length, 3);
+  for (const name of named) assert.ok(lean.includes(`theorem ${name} `), name);
 });
 
 test("three or more awards of one month are held together, and none is lost", () => {

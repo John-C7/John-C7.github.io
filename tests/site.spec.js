@@ -155,6 +155,48 @@ test("the price moves by button and by slider, one move for one drag", async ({ 
   await expect(said(page)).toContainText("An order at 110 waits.");
 });
 
+test("letting go of the slider ends the move, so a second drag is a new one", async ({ page }) => {
+  await visit(page);
+  const slider = page.getByRole("slider", { name: "Price" });
+  await bring(slider);
+  const box = await slider.boundingBox();
+  const drag = async (...places) => {
+    await page.mouse.move(box.x + box.width * places[0], box.y + box.height / 2);
+    await page.mouse.down();
+    for (const at of places.slice(1)) await page.mouse.move(box.x + box.width * at, box.y + box.height / 2);
+    await page.mouse.up();
+  };
+  // Starts at 90 with 93 waiting. Up to about 113 strikes it out, and coming back must not bring it back.
+  await drag(0.2, 0.5, 0.95);
+  await expect(said(page)).toContainText("The order at 93 is struck out.");
+  await drag(0.95, 0.5, 0.2);
+  await expect(said(page)).not.toContainText("struck out");
+  await expect(page.locator("#graph")).toHaveAttribute("aria-label", /No order waits\./);
+});
+
+test("nothing the figure says moves its buttons", async ({ page }, info) => {
+  for (const width of isMobile(info) ? [320, 340, 360, 371, 390, 430, 480] : [520, 521, 600, 768, 1024, 1239, 1240, 1440]) {
+    await page.setViewportSize({ width, height: 800 });
+    await visit(page);
+    await page.evaluate(() => document.fonts.ready);
+    const top = () => page.locator("#order").evaluate((el) => el.getBoundingClientRect().top + scrollY);
+    const click = (id, times = 1) => page.locator(id).evaluate((el, n) => { while (n--) el.click(); }, times);
+    const home = await top();
+    const same = async (when) => expect(Math.abs((await top()) - home), `${width} wide, ${when}`).toBeLessThan(1);
+    await click("#cancel");
+    await same("one order outside");
+    await click("#up", 3);
+    await click("#order", 12);
+    await click("#down", 3);
+    await expect(page.locator("#state")).toContainText("more are outside");
+    await same("many orders outside");
+    await click("#cancel");
+    await same("many orders struck out");
+    await click("#order", 6);
+    await same("an order refused");
+  }
+});
+
 test("motion can be switched off while a figure moves", async ({ page }) => {
   await visit(page, "light", "no-preference");
   await bring(page.locator("#line"));

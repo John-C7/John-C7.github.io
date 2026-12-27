@@ -55,7 +55,8 @@ export function scene(events, cancel, w, t = 1) {
     if (!fresh) continue;
     if (o.refused) {
       red.push(...moved(cross(15, o.at), x - 7.5, y - 7.5));
-      words += `<text x="${n(x)}" y="${n(y < 50 ? y + 30 : y - 14)}">refused</text>`;
+      // Only the newest one is named: two names side by side would run into each other.
+      words = `<text x="${n(x)}" y="${n(y < 50 ? y + 30 : y - 14)}">refused</text>`;
       continue;
     }
     dots.push([[x, y, 4.6 * fresh]]);

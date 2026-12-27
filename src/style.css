@@ -45,7 +45,8 @@ h3 { font-size: 21px; top: -1px; }
 .me { display: inline-block; position: relative; font-weight: 600; }
 .me .under { bottom: 4px; }
 .item + .item, .gap { margin-top: var(--l); }
-.hang { text-indent: -0.42em; }
+/* Safari would hang the quote a second time. */
+.hang { text-indent: -0.42em; hanging-punctuation: none; }
 ol, ul { list-style: none; }
 #contents ul, .links { display: flex; flex-wrap: wrap; gap: 0 24px; }
 #contents { margin-top: var(--l); scroll-margin-top: calc(var(--l) * 3); }
@@ -136,7 +137,7 @@ thead .key { position: static; margin-right: 7px; vertical-align: -1px; }
 .scale span { position: absolute; transform: translateX(-50%); font-size: 15px; color: var(--soft); }
 
 /* Figure 2 */
-#fig-2 { position: relative; margin-top: var(--l); }
+#fig-2 { --claim: 2; --said: 2; position: relative; margin-top: var(--l); }
 #graph { height: calc(var(--l) * 11); cursor: crosshair; overflow: hidden; -webkit-tap-highlight-color: transparent; }
 #graph svg { display: block; }
 #graph > svg { width: 100%; height: 100%; }
@@ -153,17 +154,19 @@ thead .key { position: static; margin-right: 7px; vertical-align: -1px; }
 .argument .arrow { display: none; left: 0; top: 6px; fill: var(--red); transform: scaleX(-1); }
 .argument [data-now] { color: var(--ink); }
 .argument [data-now] .arrow { display: block; }
+.argument code { font: 400 14px/1 ui-monospace, "SF Mono", Menlo, Consolas, "DejaVu Sans Mono", monospace; }
 #broken { display: flex; flex-wrap: wrap; gap: 0 11px; }
 #broken .run { font-size: 28px; line-height: var(--l); top: 1px; color: var(--red-text); font-style: normal; }
 [data-broken] .argument [data-now] { color: var(--red-text); }
-.claim { position: relative; margin-top: var(--l); padding-left: 34px; }
+/* Both sentences change as the reader plays. Room is kept for the longest, so the buttons below stay where they are. */
+.claim { position: relative; min-height: calc(var(--l) * var(--claim)); margin-top: var(--l); padding-left: 34px; }
 .claim b { font-weight: 600; }
 .claim .mark { left: 2px; top: 1px; width: 24px; height: 24px; }
 .claim .no { top: 5px; width: 20px; height: 20px; fill: var(--red); }
 :not([data-broken]) > .claim .no, [data-broken] .claim .yes { display: none; }
 #state { color: var(--soft); }
 [data-broken] #state { color: var(--red-text); }
-#said { min-height: calc(var(--l) * 2); padding-left: 34px; color: var(--soft); }
+#said { min-height: calc(var(--l) * var(--said)); padding-left: 34px; color: var(--soft); }
 html:not(.js) .needs-js { display: none; }
 
 /* Lean, and citations. A long line wraps and its second half is set in, so nothing scrolls sideways. */
@@ -205,10 +208,15 @@ pre { font: 400 14px/var(--l) ui-monospace, "SF Mono", Menlo, Consolas, "DejaVu 
   .inrow { margin-left: -160px; padding: 0 44px 0 0; white-space: nowrap; }
   .inrow .arrow { left: auto; right: 0; transform: rotate(80deg); }
 }
+@media (max-width: 1239px) {
+  .js #broken[hidden] { display: flex !important; visibility: hidden; }
+}
 @media (max-width: 899px) {
   .sheet { padding-left: 34px; }
   .sheet::before { content: ""; position: absolute; top: 0; bottom: 0; left: 18px; width: 1px; background: var(--red); opacity: 0.65; }
 }
+@media (max-width: 520px) { #fig-2 { --claim: 3; --said: 3; } }
+@media (max-width: 370px) { #fig-2 { --claim: 4; --said: 4; } }
 @media (max-width: 599px) {
   tr { grid-template-columns: 1fr 1fr; }
   thead th:first-child { position: absolute; }

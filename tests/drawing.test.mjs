@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { WIDTH, inside, ledger, run, safe, step, tell } from "../src/band.js";
+import { WIDTH, inside, ledger, list, run, safe, step, tell, verdict } from "../src/band.js";
 import { BLANK, collapse } from "../src/ctc.js";
 import { DEMO, HIGH, HIGHEST, LOW, describe, nextOrder, priceAt, refAt, scene, yOf } from "../src/graph.js";
 import { cut, lineHtml, setLine } from "../src/line.js";
@@ -84,11 +84,11 @@ test("with cancelling, no run of events ever leaves an order outside the band", 
   }
 });
 
-test("without cancelling a counterexample is found, and it is the one Lean refutes", () => {
+test("without cancelling a counterexample is found, and it is the one Lean proves", () => {
   const broken = Array.from({ length: 50 }, (_, i) => random(30, i + 1)).filter((events) => !safe(run(EMPTY, events, false)));
   assert.ok(broken.length > 0);
   assert.deepEqual(run(EMPTY, [{ order: 105 }, { move: 90 }], false), { ref: 90, orders: [105] });
-  assert.ok(!safe({ ref: 90, orders: [105] }));
+  assert.ok(safe({ ref: 100, orders: [105] }) && !safe({ ref: 90, orders: [105] }));
 });
 
 test("the band includes both its ends, and an order outside changes nothing", () => {
@@ -136,6 +136,40 @@ test("the first showing strikes one order out, and without cancelling it breaks 
   assert.match(tell(DEMO, false), /The order at 105 still waits outside it\./);
   assert.match(describe(DEMO, false), /Outside the band: 105\./);
   assert.match(tell([{ order: 120 }], true), /refused/);
+});
+
+test("the last step is marked only while orders are cancelled, and a rule that broke is not said to hold so far", () => {
+  assert.deepEqual([0, 1, 2, 3].map((n) => verdict(DEMO.slice(0, n), true).step), [0, 1, 1, 2]);
+  const fine = [{ order: 105 }, { order: 93 }, { move: 101 }, { order: 100 }];
+  assert.deepEqual(verdict(fine, false), { holds: true, step: 1, words: "This holds so far." });
+  assert.deepEqual(verdict(DEMO, false), { holds: false, step: 1, words: "Not now: 105 is outside." });
+  assert.match(verdict([...DEMO, { move: 100 }], false).words, /again/);
+  for (let seed = 1; seed < 80; seed++) for (const cancel of [true, false]) {
+    const events = random(20, seed);
+    const now = verdict(events, cancel);
+    assert.equal(now.holds, safe(run(EMPTY, events, cancel)));
+    assert.ok(cancel ? now.holds : now.step < 2);
+  }
+});
+
+test("one order is, two orders are, and long lists are cut short", () => {
+  const orders = (...prices) => prices.map((order) => ({ order }));
+  assert.deepEqual([[1], [1, 2], [1, 2, 3], [1, 2, 3, 4], [1, 1]].map((all) => list(all.map((price) => ({ price })))), ["1", "1 and 2", "1, 2 and 3", "1, 2 and 2 more", "1"]);
+  const events = [...orders(105, 108, 110), { move: 90 }];
+  assert.match(tell(events, true), /The orders at 105, 108 and 110 are struck out\.$/);
+  assert.match(tell(events, false), /The orders at 105, 108 and 110 still wait outside it\.$/);
+  assert.equal(verdict(events, false).words, "Not now: 105, 108 and 110 are outside.");
+  // The style keeps room for sentences this long, and no more.
+  for (let seed = 1; seed < 200; seed++) for (const cancel of [true, false]) {
+    assert.ok(tell(random(40, seed), cancel).length <= 105);
+    assert.ok(verdict(random(40, seed), cancel).words.length <= 46);
+  }
+});
+
+test("only the newest refused order is named", () => {
+  const drawn = scene([{ order: 120 }, { order: 121 }, { order: 75 }], true, 680);
+  assert.equal(drawn.match(/refused/g).length, 1);
+  assert.ok(drawn.includes(`y="${yOf(75) - 14}">refused`));
 });
 
 test("the button's orders stay on the graph, and some of them are refused", () => {

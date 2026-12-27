@@ -22,7 +22,7 @@ npm run serve     # http://127.0.0.1:4180
 | `src/marks.js` | Underlines, rings, arrows and braces, drawn from a seed |
 | `src/ctc.js`, `src/line.js`, `src/read.js` | Figure 1: the merging rule, the line with its steps, and the reading |
 | `src/band.js`, `src/graph.js`, `src/prove.js` | Figure 2: the price band, its graph, and the buttons around it |
-| `lean/Band.lean` | The same band with its proof. The page shows this file, and the `lean` check runs Lean on it |
+| `lean/Band.lean` | The same band with its proof. The page shows this file, and `lean.yml` runs Lean on it |
 | `src/script.js`, `src/main.js` | Writing on a canvas; the theme, copy buttons and pen marks |
 | `scripts/ink.py` | Finds the pen strokes inside the handwriting font. Run it again only for new letters |
 
@@ -48,7 +48,7 @@ npm run og                            # redraws static/og.png while `npm run ser
 
 ## Publishing
 
-`publish.yml` builds and publishes on every push to `main` and once a day, with the newest facts from Portfolio. If Portfolio can't be read, it uses the copy in this repository. No access token is involved. The Pages source must be **GitHub Actions** (Settings, Pages).
+`publish.yml` builds and publishes on every push to `main` and once a day, with the newest facts from Portfolio. Nothing goes out unless Lean accepts `lean/Band.lean`, the same check that runs on pull requests. If Portfolio can't be read, it uses the copy in this repository. No access token is involved. The Pages source must be **GitHub Actions** (Settings, Pages).
 
 GitHub pauses scheduled workflows after 60 days without a commit here, and emails first. One click on the workflow's page turns the schedule back on.
 

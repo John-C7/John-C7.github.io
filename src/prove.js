@@ -1,5 +1,5 @@
 // Figure 2: a book the reader can push around, with the proof beside it.
-import { ledger, tell } from "./band.js";
+import { ledger, tell, verdict } from "./band.js";
 import { DEMO, HIGH, describe, nextOrder, priceAt, scene } from "./graph.js";
 import { calm, whenSeen, writer } from "./script.js";
 
@@ -21,15 +21,14 @@ const price = () => ledger(events, cancel.checked).ref;
 
 /** Everything around the graph, once an event is over. */
 function settle() {
-  const { outside } = ledger(events, cancel.checked);
-  const holds = !outside.length;
+  const { holds, step, words } = verdict(events, cancel.checked);
   figure.toggleAttribute("data-broken", !holds);
-  $("#state").textContent = holds ? "This holds now." : `Not now: ${outside.map((o) => o.price).join(" and ")} is outside.`;
+  $("#state").textContent = words;
   if (broken.hidden !== holds) {
     broken.hidden = holds;
     holds ? red.stop() : red.play(1500);
   }
-  point(holds && events.length > 2 ? 2 : events.length ? 1 : 0);
+  point(step);
   graph.setAttribute("aria-label", describe(events, cancel.checked));
   said.textContent = tell(events, cancel.checked);
   slider.value = price();
@@ -101,6 +100,8 @@ slider.addEventListener("input", () => {
   paint(1);
   settle();
 });
+// Letting go ends the drag, so the next one is a move of its own.
+for (const end of ["pointerdown", "pointerup", "pointercancel", "blur"]) slider.addEventListener(end, () => (sliding = false));
 cancel.addEventListener("change", () => {
   // The same events again under the other rule, so the difference is only the rule.
   said.setAttribute("aria-live", "polite");

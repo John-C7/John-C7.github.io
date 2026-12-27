@@ -1,6 +1,6 @@
 // facts.json in, one HTML page out.
 import { DEMO, HIGH, describe, scene } from "./graph.js";
-import { tell } from "./band.js";
+import { tell, verdict } from "./band.js";
 import { lineHtml, setLine } from "./line.js";
 import { arrow, brace, cross, dot, mark, ring, tick, underline } from "./marks.js";
 import { write } from "./pen.js";
@@ -52,7 +52,7 @@ export function jsonLd(f) {
 export const at = (v) => Math.min(100, Math.max(0, ((Math.log10(parseFloat(v)) + 1) / (Math.log10(40) + 1)) * 100 || 0));
 const near = (v) => Number(v.toFixed(1));
 
-const KEYWORDS = /\b(structure|where|def|instance|inductive|theorem|if|then|else|by|fun|match|with|cases|intro|exact|simp only|by_cases|induction)\b/g;
+const KEYWORDS = /\b(structure|where|def|instance|inductive|theorem|if|then|else|by|fun|match|with|cases|intro|exact|refine|simp only|by_cases|induction)\b/g;
 /** Lean in two inks. Every line is a block of its own, so a long one can wrap with its second half set in. */
 function codeLine(line) {
   const text = esc(line);
@@ -61,7 +61,7 @@ function codeLine(line) {
 }
 const codeBlock = (lines) => (lines.length ? `<pre>${lines.map(codeLine).join("")}</pre>` : "");
 
-/** The checked file, whole and in order: proofs folded, and `notes` as [start of a line, words] beside theirs. */
+/** The checked file, whole and in order: longer proofs folded, and `notes` as [start of a line, words] beside theirs. */
 export function code(source, notes = [], note = (words) => words) {
   const lines = source.trimEnd().split("\n");
   let [out, open] = ["", []];
@@ -77,9 +77,10 @@ export function code(source, notes = [], note = (words) => words) {
       out += note(words);
     }
     if (/^theorem .*:= by$/.test(lines[i])) {
-      flush();
       let end = i + 1;
       while (lines[end]?.trim()) end++;
+      if (end - i < 4) continue;
+      flush();
       out += `<details><summary>The proof, ${end - i - 1} lines</summary>${codeBlock(lines.slice(i + 1, end))}</details>`;
       i = end - 1;
     }
@@ -160,22 +161,22 @@ ${note("further left is better", 1)}
 <figure id="fig-2">
 <div id="graph" role="img" aria-label="${esc(describe(DEMO, true))}"><svg viewBox="0 0 680 ${HIGH}" preserveAspectRatio="xMinYMin slice" aria-hidden="true">${scene(DEMO, true, 680)}</svg></div>
 <ol class="argument">
-<li>${still((s, n) => arrow(40, 20, n), 40, "arrow")}The empty book keeps the rule.</li>
-<li>${still((s, n) => arrow(40, 20, n), 40, "arrow")}If the book keeps it before an event, it keeps it after.<span id="broken" hidden><span class="run"><span class="ink">this case</span></span> <span class="run"><span class="ink">is not proved</span></span></span></li>
-<li data-now>${still((s, n) => arrow(40, 20, n), 40, "arrow")}So it keeps it after any number of events.</li>
+<li>${still((s, n) => arrow(40, 20, n), 40, "arrow")}The empty book keeps the rule. <code>empty_safe</code></li>
+<li>${still((s, n) => arrow(40, 20, n), 40, "arrow")}If the book keeps it before an event, it keeps it after. <code>step_safe</code><span id="broken" hidden><span class="run"><span class="ink">this case</span></span> <span class="run"><span class="ink">is not proved</span></span></span></li>
+<li data-now>${still((s, n) => arrow(40, 20, n), 40, "arrow")}So it keeps it after any number of events. <code>always_safe</code></li>
 </ol>
-<p class="claim">${still(tick, 24, "yes")}${still(cross, 20, "no")}<b>Every waiting order is inside the band.</b> <span id="state">This holds now.</span></p>
+<p class="claim">${still(tick, 24, "yes")}${still(cross, 20, "no")}<b>Every waiting order is inside the band.</b> <span id="state">${esc(verdict(DEMO, true).words)}</span></p>
 <p id="said" role="status" aria-live="off">${esc(tell(DEMO, true))}</p>
 <div class="controls">
 <button id="order">Place an order</button><button id="up">Price goes up</button><button id="down">Price goes down</button><button id="replay">Play it again</button>
-<label class="pull">Price <input type="range" id="price" min="85" max="115" value="90"></label>
-<label class="check"><input type="checkbox" id="cancel" checked> Cancel the orders left outside</label>
+<label class="pull">Price <input type="range" id="price" min="85" max="115" value="90" autocomplete="off"></label>
+<label class="check"><input type="checkbox" id="cancel" autocomplete="off" checked> Cancel the orders left outside</label>
 </div>
-<figcaption><b>Figure 2. Proving a rule.</b> Time runs to the right and price runs up. The blue line is the reference price, the hatched band reaches 10 to either side of it, and each dot is an order that waits. <span class="needs-js">Tap the graph to place an order at that price.</span> <i>A small example written for this page, on a made-up exchange.</i></figcaption>
+<figcaption><b>Figure 2. Proving a rule.</b> Time runs to the right and price runs up. The blue line is the reference price, and the hatched band reaches 10 to either side of it. Each dot is an order. A red line strikes out one that was cancelled, and a cross marks one that was refused. <span class="needs-js">Tap the graph to place an order at that price.</span> <i>A small example written for this page, on a made-up exchange.</i></figcaption>
 </figure>
 
 <h3 class="gap">The same example in Lean</h3>
-<p class="soft">Lean checks this file on every change to the site.</p>
+<p class="soft">Lean checks this file on every change to the site. Its theorems are named beside the three steps of the argument.</p>
 <div class="code gap">${code(lean, [["def Safe", "the rule: every order, no exceptions"], ["def step", "one event in, the next book out"], ["theorem always_safe", "a list of events, however long"]], (words) => note(words, 1))}</div>
 <p class="links gap">${link("https://github.com/John-C7/john-c7.github.io/blob/main/lean/Band.lean", "Band.lean on GitHub")}</p>`;
 
@@ -246,7 +247,7 @@ ${["read", "prove", "script", "pen", "glyphs", "line", "ctc", "band", "graph", "
 <div class="board"><div id="line" aria-hidden="true" style="--wide:${line.wide.toFixed(3)};--tall:${line.tall.toFixed(3)}">${lineHtml(line)}</div><div id="head" aria-hidden="true"></div></div>
 <p id="read">${LINE}</p>
 ${note("a dot is a blank: nothing new here", 3)}
-<div class="controls"><input type="range" id="position" min="0" max="1" value="1" aria-label="How far the line has been read"><button id="again">Read it again</button><label>Write your own <input id="words" type="text" maxlength="16" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="your name"></label></div>
+<div class="controls"><input type="range" id="position" min="0" max="1" value="1" autocomplete="off" aria-label="How far the line has been read"><button id="again">Read it again</button><label>Write your own <input id="words" type="text" maxlength="16" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="your name"></label></div>
 <figcaption><b>Figure 1. Reading a line.</b> A recognition model slides along the ink and names a letter, or a blank, at every step. Merge the repeats, drop the blanks, and the text is left. The blanks are what keep two l's in a row apart. <i>The steps here are laid out from the words themselves, not predicted by my model. The merging rule is the real one.</i></figcaption>
 </figure>
 </div>
