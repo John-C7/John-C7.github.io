@@ -12,7 +12,7 @@ export function cut(text) {
   return [text.slice(0, at), text.slice(at)];
 }
 
-/** `widthOf` gives a letter's width in em. Every position is in em too, so the drawing scales with its type. */
+/** `widthOf` gives a letter's width in em. Steps are placed as a share of their run, because their own type is smaller. */
 export function setLine(text, widthOf) {
   const runs = cut(text).map((part) => {
     const letters = [...part].map((char) => ({ char, width: widthOf(char) }));
@@ -24,5 +24,5 @@ export function setLine(text, widthOf) {
 
 export const lineHtml = ({ runs }) => runs.map(({ text, width, steps }) => `<span class="run" style="width:${near(width)}em"><span class="ink">${esc(text)}</span>${steps.map((s, i) => {
   const kind = s.char === BLANK ? "blank" : [s.char === " " ? "space" : "", steps[i - 1]?.char === s.char ? "again" : ""].filter(Boolean).join(" ");
-  return `<i data-seen${kind ? ` class="${kind}"` : ""} style="left:${near(s.x + s.width / 2)}em">${s.char === " " ? "" : esc(s.char)}</i>`;
+  return `<i data-seen${kind ? ` class="${kind}"` : ""} style="left:${near(((s.x + s.width / 2) / width) * 100)}%">${s.char === " " ? "" : esc(s.char)}</i>`;
 }).join("")}</span>`).join("");

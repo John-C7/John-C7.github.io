@@ -63,7 +63,7 @@ summary { width: fit-content; }
 .mark mask path { fill: none; stroke: #fff; stroke-width: 6; stroke-dasharray: 1.1; }
 .under { left: -3px; width: calc(100% + 6px); height: 8px; bottom: -1px; }
 h2 .under { fill: var(--red); }
-.ring { left: 50%; top: 0; width: calc(100% + 30px); height: 32px; transform: translateX(-50%); }
+.ring { left: 50%; top: 50%; width: calc(100% + 30px); height: 32px; transform: translate(-50%, -52%); }
 .arrow { width: 40px; height: 20px; }
 .note { color: var(--pen); padding-left: 48px; }
 .note .arrow { left: 0; top: 2px; transform: rotate(38deg); }

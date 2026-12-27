@@ -1,4 +1,4 @@
-/-! A price band on a made-up exchange. No waiting order may sit outside the band. -/
+/-! A price band on a made-up exchange. Every waiting order stays inside it. -/
 
 /-- The reference price, and the price of every waiting order. -/
 structure Book where
@@ -18,7 +18,7 @@ inductive Event where
   | order (price : Int)
   | move (ref : Int)
 
-/-- What the exchange does. When the price moves, orders left outside are cancelled. -/
+/-- What the exchange does. A move cancels the orders it leaves outside. -/
 def step (b : Book) : Event → Book
   | .order p => if Inside b.ref p then { b with orders := p :: b.orders } else b
   | .move r => { ref := r, orders := b.orders.filter fun p => Inside r p }
@@ -28,12 +28,12 @@ theorem step_safe (b : Book) (e : Event) (h : Safe b) : Safe (step b e) := by
   cases e with
   | order p =>
     by_cases hp : Inside b.ref p
-    · simp only [step, if_pos hp]
+    · simp only [step, ite_eq_left hp]
       intro q hq
       cases hq with
       | head => exact hp
       | tail _ hq => exact h q hq
-    · simp only [step, if_neg hp]
+    · simp only [step, ite_eq_right hp]
       exact h
   | move r =>
     intro q hq

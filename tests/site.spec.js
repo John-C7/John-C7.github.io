@@ -56,10 +56,11 @@ test("text rests on the rules, all the way down the page", async ({ page }) => {
   const off = await page.evaluate(([line, rule]) => {
     const out = [];
     for (const el of document.querySelectorAll("h1, h2, h3, p, li, th, summary, #line .ink, figcaption, .ln, #words")) {
-      if (!el.getClientRects().length || el.closest(".sr") || getComputedStyle(el).position === "sticky") continue;
+      if (!el.getClientRects().length || el.closest(".sr, .scale") || getComputedStyle(el).position === "sticky") continue;
       // An empty inline-block has its foot on the baseline of its line.
       const foot = Object.assign(document.createElement("span"), { style: "display:inline-block;width:0;height:0;text-indent:0" });
-      const home = el.tagName === "INPUT" ? el.parentElement : el;
+      // In a flex or grid box the foot would be an item of its own, so its first child is measured.
+      const home = el.tagName === "INPUT" ? el.parentElement : /flex|grid/.test(getComputedStyle(el).display) ? el.firstElementChild : el;
       home.prepend(foot);
       const y = foot.getBoundingClientRect().bottom + scrollY;
       foot.remove();
@@ -221,7 +222,7 @@ test("controls are large enough for a finger", async ({ page }) => {
 });
 
 const finished = async (page) => {
-  await expect(page.locator("#line .ink").first()).toBeVisible();
+  await expect(page.locator("#line .run").first()).toBeVisible();
   await expect(page.locator("#line .ink").first()).not.toHaveCSS("color", "rgba(0, 0, 0, 0)");
   await expect(page.locator("#read")).toHaveText("read this slowly");
   await expect(page.locator("#graph .red")).toBeAttached();

@@ -5,7 +5,7 @@ import { calm, whenSeen, writer } from "./script.js";
 
 const $ = (sel) => document.querySelector(sel);
 const [figure, line, head, out, range, field] = ["#fig-1", "#line", "#head", "#read", "#position", "#words"].map($);
-const SAMPLE = line.textContent;
+const SAMPLE = [...line.querySelectorAll(".ink")].map((el) => el.textContent).join("");
 const pen = writer(() => [...line.querySelectorAll(".ink")]);
 let steps = [];
 let place = 0;
