@@ -279,8 +279,8 @@ tbody tr::after { content: ""; position: absolute; bottom: 37px; left: calc(var(
     .me::after { animation: stroke linear both; animation-timeline: view(); animation-range: entry 100% cover 16%; }
     .struck span::after { animation: strike linear both; animation-timeline: view(); animation-range: entry 100% cover 24%; }
     .struck span + span::after { animation-name: strike-back; }
-    .dot { animation: apart linear both; animation-timeline: view(); animation-range: entry 0% cover 30%; }
-    tbody tr::after { animation: grow-out linear both; animation-timeline: view(); animation-range: entry 0% cover 30%; }
+    .dot { animation: apart linear both; animation-timeline: view(); animation-range: entry 0% cover 18%; }
+    tbody tr::after { animation: grow-out linear both; animation-timeline: view(); animation-range: entry 0% cover 18%; }
     @keyframes grow { to { transform: scaleX(1); } }
     @keyframes grow-out { from { transform: scaleX(0); } }
     @keyframes stroke { from { transform: rotate(-0.8deg) scaleX(0); } }
