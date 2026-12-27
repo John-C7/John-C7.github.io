@@ -1,13 +1,14 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
-import { BLANK, collapse, layOut, layOutOnGrid } from "../src/ctc.js";
-import { at, bibtex, finding, jsonLd, page, SITE } from "../src/page.mjs";
+import { BLANK, collapse, layOut } from "../src/ctc.js";
+import { at, bibtex, byMonth, code, jsonLd, page, SITE } from "../src/page.mjs";
 
 // The facts change without a commit here, and these tests stand between them and the published page. So what is
 // asked of the real facts holds for any facts, and exact values come from the made-up ones.
 const facts = JSON.parse(readFileSync(new URL("../facts.json", import.meta.url)));
-const html = page(facts, "");
+const lean = readFileSync(new URL("../lean/Band.lean", import.meta.url), "utf8");
+const html = page(facts, "", lean, new Date("2026-12-27T12:00:00Z"));
 
 test("reading merges repeats, drops blanks and keeps doubles a blank apart", () => {
   assert.equal(collapse(["h", "h", BLANK, "i", "i"]), "hi");
@@ -18,12 +19,7 @@ test("reading merges repeats, drops blanks and keeps doubles a blank apart", () 
 
 test("every laid-out line reads back as itself, whatever the letter widths", () => {
   for (const text of ["read this slowly", "still still", "aaa bbb", "  ", "John Charles JT"])
-    for (const width of [3, 14, 40, 90]) assert.equal(collapse(layOut([...text].map((char) => ({ char, width }))).map((s) => s.char)), text);
-  for (const wide of [40, 300, 311]) {
-    const steps = layOutOnGrid([..."still still"].map((char, i) => ({ char, x: (i * wide) / 11 })), wide);
-    assert.equal(collapse(steps.map((s) => s.char)), "still still");
-    assert.ok(steps.every((s, i) => s.x === i * 4), "every step is a 4 pixel slice");
-  }
+    for (const width of [0.05, 0.2, 0.4, 0.9]) assert.equal(collapse(layOut([...text].map((char) => ({ char, width }))).map((s) => s.char)), text);
 });
 
 test("the page has both papers, every result and one address", () => {
@@ -50,17 +46,14 @@ test("citations are complete", () => {
   assert.doesNotMatch(jsonLd(facts), /</);
 });
 
-test("the results heading says only what the table shows", () => {
-  const rows = [["IAM, 10 lines, characters", "4.00%", "5.00%"], ["IAM, 10 lines, words", "16.00%", "13.00%"], ["Other, 5 lines, characters", "0.20%", "28.00%"]];
-  const table = { caption: "Ours against a 9M-parameter TrOCR.", rows };
-  assert.equal(finding(table), "Fewer wrong characters than a 9M-parameter TrOCR on every set. More wrong words on IAM.");
-  for (const [row, col, value] of [[0, 1, "9.99%"], [1, 1, "1.00%"], [2, 2, "0.10%"]]) {
-    const changed = structuredClone(table);
-    changed.rows[row][col] = value;
-    assert.equal(finding(changed), table.caption);
+test("each row rings the better of its two values, and says so only where TrOCR wins", () => {
+  const rows = html.split("<tbody")[1].split("</tbody>")[0].split("<tr").slice(1);
+  for (const [i, [, x, y]] of facts.ocr.table.rows.entries()) {
+    const best = facts.ocr.table.best[i];
+    assert.equal(best, parseFloat(x) < parseFloat(y) ? 1 : 2);
+    assert.equal(rows[i].match(/class="best">([^<]+)/)[1], best === 1 ? x : y);
+    assert.equal(rows[i].includes("TrOCR wins this one"), best === 2);
   }
-  const { table: real } = facts.ocr;
-  if (finding(real) !== real.caption) for (const [name, a, b] of real.rows) assert.equal(parseFloat(a) < parseFloat(b), !name.endsWith("words"), name);
 });
 
 test("the chart's scale runs from 0.1% to 40%, and nothing leaves it", () => {
@@ -70,8 +63,8 @@ test("the chart's scale runs from 0.1% to 40%, and nothing leaves it", () => {
 
 test("what is only planned is shown as private, with its status and no link", () => {
   for (const p of facts.planned) {
-    const row = html.split("<article").find((part) => part.includes(`<h3>${p.title}</h3>`)).split("</article>")[0];
-    assert.ok(row.includes("Private") && row.includes(p.status) && !row.includes("<a "), p.title);
+    const row = html.split("<article").find((part) => part.includes(`<h3>${p.title} `)).split("</article>")[0];
+    assert.ok(row.includes(">private<") && row.includes(p.status) && !row.includes("<a "), p.title);
   }
 });
 
@@ -79,13 +72,32 @@ test("emoji in the facts stay off the page, and the words around them stay on", 
   const cheerful = structuredClone(facts);
   cheerful.awards[0].title = "🥈 Second 👩🏽‍💻 place ❤️ 🇮🇳 1st";
   const out = page(cheerful, "");
-  assert.ok(out.includes("<h3>Second place 1st</h3>"));
+  assert.ok(out.includes("<p>Second place 1st, "));
   assert.doesNotMatch(out, /\p{Extended_Pictographic}/u);
 });
 
-test("the story names the model that the results name", () => {
-  const other = structuredClone(facts);
-  other.ocr.table.head[1] = "Another model";
-  assert.match(page(other, ""), /<p>Another model slides along the ink/);
-  assert.match(page(other, ""), /data-model="Another model"/);
+test("the Lean on the page is the whole of the checked file, in order", () => {
+  const plain = (h) => h.replace(/<details><summary>[^<]*<\/summary>|<\/details>/g, "").replace(/<[^>]+>/g, "").replace(/&lt;/g, "<").replace(/&gt;/g, ">").replace(/&quot;/g, '"').replace(/&amp;/g, "&");
+  assert.equal(plain(code(lean)), lean);
+  const block = html.split('<div class="code')[1].split("</div>")[0];
+  assert.equal(block.match(/class="note/g).length, 3);
+  assert.equal(plain(block.replace(/<p class="note[\s\S]*?<\/p>/g, "")).replace(/^[^>]*>/, ""), lean);
+  assert.doesNotMatch(lean, /\bsorry\b/);
+});
+
+test("three or more awards of one month are held together, and none is lost", () => {
+  const award = (date, title) => ({ date, title, org: "Someone" });
+  const groups = byMonth([award("May 2024", "a"), award("Feb 2024", "b"), award("Feb 2024", "c"), award("Feb 2024", "d"), award("Jan 2024", "e")]);
+  assert.deepEqual(groups.map((g) => g.length), [1, 3, 1]);
+  for (const x of facts.awards) assert.ok(html.includes(x.date) && html.includes(x.title.replace(" — ", ", ")), x.title);
+});
+
+test("every fact is on the page", () => {
+  const strings = [...facts.education.flatMap((e) => [e.school, e.score]), ...facts.work.flatMap((w) => [w.company, w.role, ...w.lines]), ...facts.ocr.decisions.flatMap((d) => [d.choice, d.why]), ...facts.hackathons.map((h) => h.title), ...facts.planned.flatMap((p) => [p.blurb, p.status]), facts.ocr.more, facts.ocr.table.note];
+  for (const s of strings) assert.ok(html.includes(s.replace(/&/g, "&amp;").replace(/"/g, "&quot;")), s);
+});
+
+test("every pen mark has an id of its own", () => {
+  const ids = [...html.matchAll(/ id="([^"]+)"/g)].map(([, id]) => id);
+  assert.equal(new Set(ids).size, ids.length);
 });

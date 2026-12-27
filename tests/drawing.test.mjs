@@ -1,16 +1,14 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { STEP, TALL, collapse } from "../src/ctc.js";
-import { bounds, fromPointer, schedule, smooth, upTo, write } from "../src/pen.js";
-import { prepare, toGrey, zoom } from "../src/prep.js";
-import { LINE, RESTS, STEPS, WIDE, frame, layout, progressAt, spans, steps, strip } from "../src/story.js";
-import { still } from "../src/svg.mjs";
-
-const SIZES = [[835, 844], [742, 664], [768, 430], [390, 265], [320, 218]].map(([w, h]) => ({ w, h }));
-const texts = (ops) => ops.filter(([op]) => op === "text");
+import { WIDTH, inside, ledger, run, safe, step, tell } from "../src/band.js";
+import { BLANK, collapse } from "../src/ctc.js";
+import { DEMO, HIGH, HIGHEST, LOW, describe, nextOrder, priceAt, refAt, scene, yOf } from "../src/graph.js";
+import { cut, lineHtml, setLine } from "../src/line.js";
+import { arrow, brace, cross, dot, hand, mark, ring, tick, underline } from "../src/marks.js";
+import { known, outline, schedule, upTo, write } from "../src/pen.js";
 
 test("the pen starts with nothing, ends with everything and never goes back", () => {
-  const { strokes } = write("John Charles JT");
+  const { strokes } = write("read this slowly");
   const times = schedule(strokes);
   const flat = times.flat();
   assert.equal(upTo(strokes, times, 0).length, 0);
@@ -19,125 +17,129 @@ test("the pen starts with nothing, ends with everything and never goes back", ()
   assert.equal(flat.at(-1), 1);
 });
 
-test("a stroke from a pointer is smooth and stays where the hand was", () => {
-  const samples = [[10, 10, null, 0], [40, 12, null, 16], [70, 40, null, 32], [70, 80, null, 48]];
-  const box = bounds([fromPointer(samples, 3)]);
-  assert.ok(box.l >= 5 && box.t >= 5 && box.r <= 76 && box.b <= 86);
-  assert.ok(fromPointer(samples, 3).flat().every(Number.isFinite));
-  assert.deepEqual(fromPointer([[5, 6, null, 0]], 3), [[5, 6, 3]]);
-  const [light, heavy] = [0.1, 1].map((p) => fromPointer(samples.map(([x, y, , ms]) => [x, y, p, ms]), 3).at(-1)[2]);
-  assert.ok(heavy > light);
+test("every word the page writes by hand is known as strokes", () => {
+  for (const words of ["read this slowly", "this case", "is not proved"]) assert.ok(known(words), words);
+  assert.ok(!known("quiz"));
 });
 
-test("the strip is 64 pixels tall, cut every 4, and reads back as the line", () => {
-  assert.equal(strip().grey.length, WIDE * 64);
-  assert.equal(TALL, 64);
-  assert.equal(WIDE, steps.length * 4);
-  assert.ok(steps.every((s, i) => s.x === i * 4 && s.width === 4));
-  assert.equal(collapse(steps.map((s) => s.char)), LINE);
-  const dark = strip().grey.filter((v) => v < 128).length / strip().grey.length;
-  assert.ok(dark > 0.03 && dark < 0.25, `ink covers ${dark}`);
+test("an outline is closed, and stays within a nib of its stroke", () => {
+  const d = outline([[0, 0, 2], [10, 0, 2], [10, 10, 2]]);
+  assert.match(d, /Z$/);
+  for (const [, x, y] of d.slice(d.lastIndexOf("M")).matchAll(/(-?[\d.]+) (-?[\d.]+)/g)) assert.ok(x >= -2 && x <= 12 && y >= -2 && y <= 12, `${x} ${y}`);
 });
 
-test("every point of the story can be drawn at every size, with nothing undefined", () => {
-  const sound = (v) => (Array.isArray(v) ? v.every(sound) : typeof v === "number" ? Number.isFinite(v) : v !== undefined);
-  for (const size of SIZES)
-    for (let p = 0; p <= STEPS; p += 0.05) {
-      const ops = frame(p, size, "A model");
-      assert.ok(ops.length > 0, `${p}`);
-      assert.ok(sound(ops), `step ${p} at ${size.w} by ${size.h}`);
+test("a pen mark is the same for the same seed, differs for another, and keeps to its box", () => {
+  assert.notEqual(hand(1)(), hand(2)());
+  const shapes = [["underline", (n) => underline(130, 8, n), 130, 8], ["ring", (n) => ring(76, 32, n), 76, 32], ["arrow", (n) => arrow(40, 20, n), 40, 20], ["brace", (n) => brace(14, 190, n), 14, 190], ["cross", (n) => cross(15, n), 15, 15], ["tick", (n) => tick(20, n), 20, 20], ["dot", (n) => dot(14, n), 14, 14]];
+  for (const [name, shape, w, h] of shapes) {
+    assert.deepEqual(shape(3), shape(3), name);
+    assert.notDeepEqual(shape(3), shape(4), name);
+    for (let seed = 1; seed < 60; seed++) for (const [x, y, r] of shape(seed).flat()) assert.ok(r > 0 && x > -3 && x < w + 3 && y > -3 && y < h + 3, `${name} ${seed}: ${x} ${y} ${r}`);
+    assert.doesNotMatch(mark(shape(1), w, h, name, "m1"), /NaN|undefined/);
+  }
+});
+
+test("pen strokes taper: thin where they start, thinner where they end", () => {
+  const [line] = underline(120, 8, 5);
+  const thick = Math.max(...line.map((p) => p[2]));
+  assert.ok(line[0][2] < thick * 0.5 && line.at(-1)[2] < thick * 0.3);
+});
+
+test("the line of figure 1 is cut at a space, and reads back as itself over both parts", () => {
+  assert.deepEqual(cut("read this slowly"), ["read this ", "slowly"]);
+  assert.deepEqual(cut("billie"), ["billie"]);
+  for (const text of ["read this slowly", "still still", "a", "iiii ll", "a b", "ends in space "]) {
+    const { runs, wide, tall } = setLine(text, (c) => (c === " " ? 0.5 : c === "i" ? 0.23 : 0.6));
+    assert.equal(runs.map((r) => r.text).join(""), text);
+    assert.equal(collapse(runs.flatMap((r) => r.steps.map((s) => s.char))), text);
+    assert.ok(tall <= wide && tall > 0);
+  }
+});
+
+test("steps stand inside their line in reading order, blanks and repeats marked, and typed code stays text", () => {
+  const set = setLine("read this slowly", (c) => write(c).width);
+  const html = lineHtml(set);
+  const count = set.runs.reduce((n, r) => n + r.steps.length, 0);
+  assert.equal(html.match(/<i data-seen/g).length, count);
+  assert.equal(html.match(/class="blank"/g).length, set.runs.flatMap((r) => r.steps).filter((s) => s.char === BLANK).length);
+  assert.match(html, /class="again"/);
+  for (const r of set.runs) for (const [i, s] of r.steps.entries()) assert.ok(s.x >= (r.steps[i - 1]?.x ?? 0) && s.x + s.width <= r.width + 1e-9);
+  assert.ok(!lineHtml(setLine("<b>&", () => 0.5)).includes("<b>"));
+});
+
+/* Figure 2, against lean/Band.lean ------------------------------------------- */
+const random = (n, seed) => {
+  const next = hand(seed);
+  return Array.from({ length: n }, () => (next() < 0.6 ? { order: Math.round(60 + next() * 80) } : { move: Math.round(80 + next() * 40) }));
+};
+const EMPTY = { ref: 100, orders: [] };
+
+test("with cancelling, no run of events ever leaves an order outside the band", () => {
+  for (let seed = 1; seed <= 300; seed++) {
+    let book = EMPTY;
+    for (const event of random(60, seed)) {
+      book = step(book, event);
+      assert.ok(safe(book), `${seed}: ${JSON.stringify(book)}`);
+    }
+  }
+});
+
+test("without cancelling a counterexample is found, and it is the one Lean refutes", () => {
+  const broken = Array.from({ length: 50 }, (_, i) => random(30, i + 1)).filter((events) => !safe(run(EMPTY, events, false)));
+  assert.ok(broken.length > 0);
+  assert.deepEqual(run(EMPTY, [{ order: 105 }, { move: 90 }], false), { ref: 90, orders: [105] });
+  assert.ok(!safe({ ref: 90, orders: [105] }));
+});
+
+test("the band includes both its ends, and an order outside changes nothing", () => {
+  assert.deepEqual([89, 90, 110, 111].map((p) => inside(100, p)), [false, true, true, false]);
+  assert.equal(WIDTH, 10);
+  assert.equal(step(EMPTY, { order: 111 }), EMPTY);
+});
+
+test("the figure's record of orders agrees with the book, with cancelling and without", () => {
+  for (const cancel of [true, false])
+    for (let seed = 1; seed < 80; seed++) {
+      const events = random(25, seed);
+      const [book, now] = [run(EMPTY, events, cancel), ledger(events, cancel)];
+      assert.deepEqual(now.waiting.map((o) => o.price), book.orders.toReversed());
+      assert.equal(now.ref, book.ref);
+      assert.equal(now.outside.length === 0, safe(book));
     }
 });
 
-test("words in the drawing stay on the stage at rest, and rows don't run into each other", () => {
-  for (const size of SIZES) {
-    for (const [i, rest] of RESTS.entries())
-      for (const [, text, x, y, px, , , align] of texts(frame(i + rest, size, "Conformer-CTC v3"))) {
-        // On a phone the strip and its letters scroll past in step 3, so only their height counts there.
-        const wide = text.length * px * 0.56;
-        assert.ok(y > 0 && y < size.h, `"${text}" at ${y} of ${size.h}`);
-        if (i !== 2 || text.length > 1) assert.ok((align === "right" ? x - wide : x) >= 0 && (align === "right" ? x : x + wide * 0.95) <= size.w + 1, `"${text}" from ${x} at ${size.w} wide`);
-      }
-    const { rows, table, label } = layout(size);
-    for (let r = 1; r < rows.length; r++) assert.ok(rows[r] - rows[r - 1] > table * 0.9 + label, `${size.w} by ${size.h}`);
-  }
+test("every price stands on its rule, and a tap gives back the price under it", () => {
+  for (let p = LOW; p <= HIGHEST; p++) assert.equal(priceAt(yOf(p)), p);
+  for (let p = LOW; p <= HIGHEST; p += 5) assert.equal((yOf(p) - 22) % 32, 0);
+  assert.deepEqual([priceAt(-50), priceAt(HIGH + 50)], [HIGHEST, LOW]);
 });
 
-test("the story moves in small steps, so scrolling never makes it jump", () => {
-  for (const size of SIZES) {
-    const place = (p) => texts(frame(p, size)).filter(([, t]) => t === "y").map(([, , x, y]) => [x, y])[0];
-    let before = place(3.02);
-    for (let p = 3.03; p < 4; p += 0.01) {
-      const now = place(p);
-      assert.ok(Math.hypot(now[0] - before[0], now[1] - before[1]) < size.w * 0.2, `at ${p}`);
-      before = now;
-    }
-  }
+test("the reference price turns without a jump and arrives with its event", () => {
+  const { refs } = ledger([...DEMO, { move: 110 }]);
+  for (let x = 40; x < 400; x++) assert.ok(Math.abs(refAt(refs, x + 1) - refAt(refs, x)) < 1.5);
+  assert.equal(refAt(refs, 70 + 3 * 60), 90);
+  assert.equal(refAt(refs, 1000), 110);
 });
 
-test("the drawing knows how far the steps have scrolled", () => {
-  const boxes = [[100, 300], [300, 500], [500, 700]].map(([top, bottom]) => ({ top, bottom }));
-  assert.deepEqual([0, 100, 200, 300, 450, 700, 900].map((y) => progressAt(boxes, y)), [0, 0, 0.5, 1, 1.75, 3, 3]);
+test("every moment of figure 2 can be drawn, at every width", () => {
+  for (const w of [262, 332, 680])
+    for (const cancel of [true, false])
+      for (const events of [[], DEMO, random(3, 4), random(40, 9)])
+        for (const t of [0, 0.3, 0.7, 1]) assert.doesNotMatch(scene(events, cancel, w, t), /NaN|undefined|Infinity/);
+  assert.ok(!scene(DEMO, true, 332).includes("refused"));
+  assert.ok(scene([{ order: 120 }], true, 332).includes("refused"));
 });
 
-test("on a phone, the text of the step in turn is always clear of the drawing", () => {
-  const [line, pitch] = [361, 405];
-  for (let first = 1200; first > -1700; first -= 7) {
-    const tops = Array.from({ length: STEPS }, (_, i) => first + i * pitch);
-    const p = progressAt(spans(tops), line);
-    if (p < STEPS) assert.ok(tops[Math.floor(p)] >= line, `${p}`);
-    if (p > 0 && p < STEPS) assert.ok(tops[Math.floor(p)] <= line + pitch, `${p}`);
-  }
+test("the first showing strikes one order out, and without cancelling it breaks the rule", () => {
+  assert.equal(tell([], true), "The book is empty.");
+  assert.match(tell(DEMO, true), /80 to 100\. The order at 105 is struck out\./);
+  assert.match(tell(DEMO, false), /The order at 105 still waits outside it\./);
+  assert.match(describe(DEMO, false), /Outside the band: 105\./);
+  assert.match(tell([{ order: 120 }], true), /refused/);
 });
 
-test("the pictures on a phone fill the stage, with about as much room above as below", () => {
-  for (const size of [{ w: 390, h: 265 }, { w: 320, h: 218 }])
-    for (const p of [3.95, 5]) {
-      const ops = frame(p, size, "A model");
-      const ys = ops.flatMap(([op, ...r]) => (op === "text" ? [r[2] - r[3] * 0.72, r[2]] : op === "path" ? r[0].map((c) => c[1]) : []));
-      const [above, below] = [Math.min(...ys), size.h - Math.max(...ys)];
-      assert.ok(above >= 0 && below >= 0 && Math.abs(above - below) < size.h * 0.12 && above + below < size.h * 0.3, `${p} at ${size.w}: ${above} above, ${below} below`);
-    }
-});
-
-test("large ink has no corners", () => {
-  const turn = (s) => Math.max(...s.slice(2).map((c, i) => {
-    const [a, b] = [s[i], s[i + 1]];
-    const [u, v] = [[b[0] - a[0], b[1] - a[1]], [c[0] - b[0], c[1] - b[1]]];
-    return Math.abs(Math.atan2(u[0] * v[1] - u[1] * v[0], u[0] * v[0] + u[1] * v[1]));
-  }), 0);
-  const large = write("write to me").strokes.map((s) => s.map((p) => p.map((v) => v * 280)));
-  const [before, after] = [large, large.map((s) => smooth(s, 2))].map((all) => all.reduce((sum, s) => sum + turn(s), 0));
-  assert.ok(after < before * 0.6, `${before} to ${after}`);
-  for (const [i, s] of large.entries()) assert.deepEqual([smooth(s, 2)[0], smooth(s, 2).at(-1)], [s[0], s.at(-1)], `${i}`);
-});
-
-test("written ink becomes 64 pixels tall and a whole number of steps", () => {
-  for (const ink of [{ l: 20, t: 30, w: 300, h: 90 }, { l: 0, t: 0, w: 4, h: 4 }, { l: 5, t: 50, w: 500, h: 2 }, { l: 9, t: 9, w: 3, h: 200 }]) {
-    const p = prepare(ink);
-    assert.equal(p.h, TALL);
-    assert.equal(p.w, p.count * STEP);
-    assert.ok(p.w >= 8 && p.w < 1600, `${p.w}`);
-    const [left, top, right, bottom] = [p.x + ink.l * p.scale, p.y + ink.t * p.scale, p.x + (ink.l + ink.w) * p.scale, p.y + (ink.t + ink.h) * p.scale];
-    assert.ok(left >= 0 && top >= 0 && right <= p.w && bottom <= TALL);
-  }
-});
-
-test("typed letters keep to the grid and read back as typed", () => {
-  for (const text of ["hello billie", "still", "a", "iiii ll"]) {
-    const letters = [...text].map((char, i) => ({ char, x: 20 + i * 11 }));
-    const p = prepare({ l: 20, t: 10, w: text.length * 11, h: 40 }, letters);
-    assert.equal(p.steps.length, p.count);
-    assert.equal(collapse(p.steps.map((s) => s.char)), text);
-  }
-});
-
-test("grey is grey, and small strips are shown large", () => {
-  assert.deepEqual([...toGrey([255, 255, 255, 255, 0, 0, 0, 255])], [255, 0]);
-  assert.equal(zoom(100, 1200, 224), 3.5);
-  assert.equal(zoom(600, 340, 224), 2.25);
-});
-
-test("each step has a still picture for readers without JavaScript", () => {
-  for (const [i, rest] of RESTS.entries()) assert.doesNotMatch(still(i + rest, { w: 720, h: 560 }, "A model"), /NaN|undefined|null/);
+test("the button's orders stay on the graph, and some of them are refused", () => {
+  const tries = Array.from({ length: 6 }, (_, i) => nextOrder(100, i));
+  assert.ok(tries.some((p) => inside(100, p)) && tries.some((p) => !inside(100, p)));
+  for (const ref of [85, 115]) for (let i = 0; i < 12; i++) assert.ok(nextOrder(ref, i) >= LOW && nextOrder(ref, i) <= HIGHEST);
 });

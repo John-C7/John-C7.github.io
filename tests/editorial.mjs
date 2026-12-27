@@ -3,10 +3,10 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
-import { finding, page } from "../src/page.mjs";
+import { page } from "../src/page.mjs";
 
 const facts = JSON.parse(readFileSync(new URL("../facts.json", import.meta.url)));
-const html = page(facts, "");
+const html = page(facts, "", readFileSync(new URL("../lean/Band.lean", import.meta.url), "utf8"));
 
 /** The words between the tags, read in one pass. Scripts and styles are left out whole. */
 function words(source) {
@@ -30,21 +30,18 @@ function words(source) {
 
 test("the words are found without the code around them", () => {
   assert.equal(words('<p>one</p><script>if (a < b) c("two")</script><b class="x">three</b>').split(/\s+/).filter(Boolean).join(" "), "one three");
-  assert.ok(words(html).includes("What happens to one line of handwriting"));
+  assert.ok(words(html).includes("Proving a rule"));
 });
 
 test("no emoji and no exclamation marks reach the page", () => {
   assert.doesNotMatch(words(html), /\p{Extended_Pictographic}|!/u);
 });
 
-test("proofgate is shown as private and not built yet", () => {
-  const row = html.split("<article").find((part) => part.includes("<h3>proofgate</h3>"));
-  assert.match(row, /Private/);
-  assert.match(row, /No code yet/);
-});
-
-test("the results heading states the finding, not only the caption", () => {
-  assert.notEqual(finding(facts.ocr.table), facts.ocr.table.caption);
+test("proofgate is shown as private, with what works and what is still a design", () => {
+  const row = html.split("<article").find((part) => part.includes("<h3>proofgate "));
+  assert.match(row, />private</);
+  assert.match(row, /made-up exchange/);
+  assert.match(row, /still a design/);
 });
 
 test("public projects link to their code", () => {

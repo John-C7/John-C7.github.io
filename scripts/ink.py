@@ -18,7 +18,7 @@ from PIL import Image, ImageDraw, ImageFont
 from scipy import ndimage
 
 ROOT = Path(__file__).resolve().parent.parent
-CHARS = "John Charles JT every letter counts write to me"
+CHARS = "read this slowly this case is not proved"
 EM, PAD, STEP = 400, 160, 9
 
 with tempfile.TemporaryDirectory() as tmp:
@@ -159,12 +159,13 @@ def glyph(char):
 
 
 glyphs = {c: glyph(c) for c in sorted(set(CHARS))}
-# The walk can't tell which way a hand moves, so these four are put in writing order by eye.
+# The walk can't tell which way a hand moves, so these are put in writing order by eye.
 ORDER = {
+    "e": lambda s: [s[0][::-1]],
+    "a": lambda s: [s[0][::-1]],
+    "s": lambda s: [s[0][::-1]],
     "h": lambda s: [s[1][::-1], s[0]],
     "t": lambda s: [s[2][::-1] + s[1], s[0]],
-    "J": lambda s: [s[0], s[1][::-1]],
-    "T": lambda s: [s[0], s[1][::-1]],
 }
 for char, order in ORDER.items():
     glyphs[char] = (glyphs[char][0], order(glyphs[char][1]))

@@ -1,6 +1,5 @@
-import { redraw as redrawTop } from "./top.js";
-import { redraw as redrawReading } from "./reading.js";
-import { redraw as redrawPad } from "./pad.js";
+import "./read.js";
+import "./prove.js";
 
 const root = document.documentElement;
 const $ = (sel) => document.querySelector(sel);
@@ -9,54 +8,25 @@ const $ = (sel) => document.querySelector(sel);
 const button = $("#theme");
 const systemDark = matchMedia("(prefers-color-scheme: dark)");
 const isDark = () => (root.dataset.theme || (systemDark.matches ? "dark" : "light")) === "dark";
-const label = () => (button.innerHTML = `${isDark() ? "Light" : "Dark"}<span class="sr"> page</span>`);
-const repaint = () => {
-  label();
-  redrawTop();
-  redrawReading();
-  redrawPad();
-};
+const label = () => (button.textContent = isDark() ? "Light page" : "Dark page");
 button.hidden = false;
 label();
 button.addEventListener("click", () => {
-  const change = () => {
-    root.dataset.theme = isDark() ? "light" : "dark";
-    try {
-      localStorage.setItem("theme", root.dataset.theme);
-    } catch {}
-    repaint();
-  };
-  // The new colour spreads from the button like ink from a spill.
-  if (!document.startViewTransition || matchMedia("(prefers-reduced-motion: reduce)").matches) return change();
-  const box = button.getBoundingClientRect();
-  root.style.setProperty("--spill", `${box.left + box.width / 2}px ${box.top + box.height / 2}px`);
-  document.startViewTransition(change);
+  root.dataset.theme = isDark() ? "light" : "dark";
+  try {
+    localStorage.setItem("theme", root.dataset.theme);
+  } catch {}
+  label();
 });
-systemDark.addEventListener("change", repaint);
+systemDark.addEventListener("change", label);
 
-/* A drawing whose box has changed size is drawn again -------------------- */
-const sizes = new Map();
-const watch = new ResizeObserver((entries) => {
-  for (const { target, contentRect } of entries) {
-    const size = `${Math.round(contentRect.width)} ${Math.round(contentRect.height)}`;
-    const before = sizes.get(target);
-    sizes.set(target, size);
-    if (before && before !== size) target.redraw();
-  }
-});
-for (const [sel, redraw] of [["#signature", redrawTop], ["#reading .story", redrawReading], ["#stage", redrawReading], ["#sheet", redrawPad]]) {
-  const el = $(sel);
-  el.redraw = redraw;
-  watch.observe(el);
-}
-
-/* Copy a citation or the address ------------------------------------------ */
+/* Copy a citation --------------------------------------------------------- */
 for (const b of document.querySelectorAll("[data-copy]")) {
   const text = b.textContent;
   b.hidden = false;
   b.addEventListener("click", async () => {
     try {
-      await navigator.clipboard.writeText(b.dataset.copy || b.parentElement.querySelector("pre").textContent);
+      await navigator.clipboard.writeText(b.parentElement.querySelector("pre").textContent);
       b.textContent = "Copied";
     } catch {
       b.textContent = "Select the text to copy it";
@@ -65,19 +35,29 @@ for (const b of document.querySelectorAll("[data-copy]")) {
   });
 }
 
-/* Mark where the reader is -------------------------------------------------- */
-const links = [...document.querySelectorAll(".bar nav a")];
+/* Pen marks are drawn when they come into view ---------------------------- */
+const seen = new IntersectionObserver((entries) => {
+  for (const { isIntersecting, target } of entries) {
+    if (!isIntersecting) continue;
+    seen.unobserve(target);
+    target.classList.add("drawn");
+  }
+}, { rootMargin: "0px 0px -12% 0px" });
+for (const mark of document.querySelectorAll(".mark:has(mask)")) seen.observe(mark);
+
+/* Mark in the contents where the reader is -------------------------------- */
+const links = [...document.querySelectorAll("#contents a")];
 const places = links.map((a) => $(a.hash));
 let current = -1;
-const mark = () => {
+const here = () => {
   const now = places.findLastIndex((el) => el.getBoundingClientRect().top <= innerHeight * 0.45);
   if (now === current) return;
   links[current]?.removeAttribute("aria-current");
   links[now]?.setAttribute("aria-current", "true");
   current = now;
 };
-addEventListener("scroll", mark, { passive: true });
-mark();
+addEventListener("scroll", here, { passive: true });
+here();
 
 // Without this by the time the page has loaded, it goes back to what it is without scripts.
 root.classList.add("ready");
