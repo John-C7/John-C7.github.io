@@ -13,26 +13,36 @@ export function colours() {
   return { ...FIXED, paper: read("sheet"), scan: read("scan"), field: read("blot"), text: read("ink"), soft: read("soft"), red: read("red") };
 }
 
-/** Round-nib strokes as one path, so that overlaps don't darken when the ink is see-through. */
+/**
+ * Round-nib strokes as one path, so that overlaps don't darken when the ink is see-through.
+ * Each stroke is one ribbon, there and back, because side by side pieces leave hairlines between them.
+ * Circles round off its ends and its sharp turns.
+ */
 export function nibs(strokes, path = new Path2D()) {
-  for (const s of strokes)
-    for (let i = 0; i < s.length; i++) {
-      const [x, y, r] = s[i];
-      path.moveTo(x + r, y);
-      path.arc(x, y, r, 0, 7);
-      if (!i) continue;
-      const [a, b, q] = s[i - 1];
+  for (const s of strokes) {
+    const [there, back] = [[], []];
+    let last;
+    s.forEach(([x, y, r], i) => {
+      const [a, b, q] = s[i - 1] ?? [x, y, r];
       const len = Math.hypot(x - a, y - b);
-      if (!len) continue;
-      const [nx, ny] = [(y - b) / len, (a - x) / len];
-      path.moveTo(a + nx * q, b + ny * q);
-      path.lineTo(x + nx * r, y + ny * r);
-      path.lineTo(x - nx * r, y - ny * r);
-      path.lineTo(a - nx * q, b - ny * q);
-      path.closePath();
-    }
+      const n = len ? [(y - b) / len, (a - x) / len] : last;
+      if (!i || i === s.length - 1 || i % 8 === 0) dot(path, x, y, r);
+      if (last && n[0] * last[0] + n[1] * last[1] < 0.96) dot(path, a, b, q);
+      if (len) {
+        there.push([a + n[0] * q, b + n[1] * q], [x + n[0] * r, y + n[1] * r]);
+        back.push([a - n[0] * q, b - n[1] * q], [x - n[0] * r, y - n[1] * r]);
+      }
+      last = n;
+    });
+    [...there, ...back.reverse()].forEach(([x, y], i) => (i ? path.lineTo(x, y) : path.moveTo(x, y)));
+    if (there.length) path.closePath();
+  }
   return path;
 }
+const dot = (path, x, y, r) => {
+  path.moveTo(x + r, y);
+  path.arc(x, y, r, 0, 7);
+};
 const paths = new WeakMap();
 /** The path of one stroke, made once. */
 export function pathOf(stroke) {
