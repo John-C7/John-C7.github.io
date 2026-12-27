@@ -77,7 +77,9 @@ test("emoji in the facts stay off the page, and the words around them stay on", 
 });
 
 test("the Lean on the page is the whole of the checked file, in order", () => {
-  const plain = (h) => h.replace(/<details><summary>[^<]*<\/summary>|<\/details>/g, "").replace(/<[^>]+>/g, "").replace(/&lt;/g, "<").replace(/&gt;/g, ">").replace(/&quot;/g, '"').replace(/&amp;/g, "&");
+  // Reads the text between the tags, and leaves out what a summary says.
+  const words = (h) => h.split("<").map((part, i) => (i === 0 ? part : part.startsWith("summary>") ? "" : part.slice(part.indexOf(">") + 1))).join("");
+  const plain = (h) => words(h).replace(/&lt;/g, "<").replace(/&gt;/g, ">").replace(/&quot;/g, '"').replace(/&amp;/g, "&");
   assert.equal(plain(code(lean)), lean);
   const block = html.split('<div class="code')[1].split("</div>")[0];
   assert.equal(block.match(/class="note/g).length, 3);
