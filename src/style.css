@@ -193,6 +193,7 @@ pre { font: 400 14px/var(--l) ui-monospace, "SF Mono", Menlo, Consolas, "DejaVu 
 @media (min-width: 1240px) {
   .note { position: absolute; top: auto; left: calc(100% + 56px); width: 208px; margin-top: calc(var(--l) * -1 * var(--up) + 1px); padding: 0; }
   .note .arrow { left: -46px; top: 8px; transform: none; }
+  .note.inrow .arrow { left: -38px; width: 34px; transform: none; }
   .argument { position: absolute; left: calc(100% + 56px); top: var(--l); width: 208px; margin: 0; }
   .argument li { padding: 0; }
   .argument li + li { margin-top: var(--l); }
