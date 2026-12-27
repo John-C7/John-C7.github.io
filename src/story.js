@@ -68,6 +68,13 @@ const wear = (() => {
   };
 })();
 const wavy = (strokes, by) => (by < 0.0005 ? strokes : strokes.map((s) => s.map(([x, y, r]) => [x, y + by * Math.sin(x * 1.25 + 0.6), r])));
+const bends = new Map();
+/** Our line, still bent by some amount. It straightens in small steps, each worked out once. */
+const bent = (by) => {
+  const key = Math.round(by * 500);
+  if (!bends.has(key)) bends.set(key, wavy(OURS.strokes, key / 500));
+  return bends.get(key);
+};
 const ABOVE_BENT = wavy(ABOVE.strokes, 0.07);
 const BELOW_BENT = wavy(BELOW.strokes, -0.08);
 
@@ -85,16 +92,16 @@ export function layout({ w, h }) {
   const label = small ? 13 : 16;
   const fit = inner / WIDE;
   // One slice has to be wide enough to hold a letter. When the whole line doesn't fit like that, it scrolls past.
-  const read = fit >= 2.1 ? fit : Math.max(fit, Math.min(3, (h * 0.46) / TALL));
-  const top = small ? 40 : Math.round(h * 0.1);
+  const read = fit >= 2.1 ? fit : Math.max(fit, Math.min(3, (h * (small ? 0.5 : 0.46)) / TALL));
+  const top = small ? 34 : Math.round(h * 0.1);
   const under = top + TALL * read;
-  const token = clamp(read * STEP * 1.35, 10, 17);
+  const token = clamp(read * STEP * (small ? 1.55 : 1.35), 10, 17);
   const row = under + token * 1.7;
   const big = Math.min(inner / printed(LINE), 96);
   const table = Math.min(inner / (printed(LINE) + 1.4), 68);
   // Where there is no height for both, the strip makes way for the vote.
   const tight = small || h < 560;
-  const free = tight ? 34 : under + 14;
+  const free = tight ? 14 : under + 14;
   return {
     w, h, small, tight, m, inner, label, fit, read, top, under, token, row, big, table,
     result: small ? h * 0.74 : row + (h - row) * 0.52,
@@ -102,8 +109,8 @@ export function layout({ w, h }) {
   };
 }
 
-export function frame(progress, size) {
-  const g = layout(size);
+export function frame(progress, size, model) {
+  const g = { ...layout(size), model };
   const p = clamp(progress, 0, STEPS);
   const ops = [];
   const add = (op, ...rest) => ops.push([op, ...rest]);
@@ -117,7 +124,7 @@ export function frame(progress, size) {
 
 /** Where our line lies on the page, in stage pixels. */
 function scan({ w, h, small }) {
-  const pw = Math.min(w * 0.9, h * (small ? 1.12 : 1));
+  const pw = Math.min(w * 0.9, h * (small ? 1.25 : 1));
   const ph = Math.min(pw * 0.8, h * 0.88);
   const at = turned(-1.6, w / 2, h / 2, 1);
   const em = (pw * 0.84) / ABOVE.width;
@@ -151,9 +158,9 @@ function page(add, g, p) {
   add("specks", wear.specks.map(([x, y, r]) => [...sheet(x, y), r * s.pw]), "ink", alpha * 0.34 * (1 - lift * 0.4));
   if (lift > 0) add("shape", BOX.map((c) => through(down(s.lines[1]), ...c)), "field", ramp(p, 1.08, 1.2) * (1 - gone));
   if (p <= 1) {
-    add("ink", wavy(OURS.strokes, 0.09), "ink", 0.56, s.lines[1]);
+    add("ink", bent(0.09), "ink", 0.56, s.lines[1]);
     const drawn = ramp(p, 0.3, 0.66);
-    if (drawn > 0) add("path", part([...BOX, BOX[0]].map((c) => through(s.lines[1], ...c)), drawn), "red", 1, g.small ? 2 : 3);
+    if (drawn > 0) add("path", part([...BOX, BOX[0]].map((c) => through(s.lines[1], ...c)), drawn), "cut", 1, g.small ? 2 : 3);
   }
 }
 const flipped = ([a, b, c, d, e, f], em) => [-a, -b, c, d, e + a * 9.4, f + b * 9.4 + em * 0.35];
@@ -203,14 +210,14 @@ function line(add, g, p) {
     const angle = mix(Math.atan2(s.lines[1][1], s.lines[1][0]), 0, free);
     const em = mix(s.em, EM * k, free);
     const m = turned((angle * 180) / Math.PI, mix(s.lines[1][4], target[4], free), mix(s.lines[1][5], target[5], free), em);
-    add("ink", wavy(OURS.strokes, 0.09 * (1 - ramp(p, 1.3, 1.8))), "ink", mix(0.56, 1, ramp(p, 1.2, 1.7)) * (1 - ramp(p, 2.03, 2.13)), m);
+    add("ink", bent(0.09 * (1 - ramp(p, 1.3, 1.8))), "ink", mix(0.56, 1, ramp(p, 1.2, 1.7)) * (1 - ramp(p, 2.03, 2.13)), m);
   }
-  if (free < 1) add("path", [...now, now[0]], "red", 1 - ramp(p, 1.55, 1.75), g.small ? 2 : 3);
+  if (free < 1) add("path", [...now, now[0]], "cut", 1 - ramp(p, 1.55, 1.75), g.small ? 2 : 3);
   const pixels = ramp(p, 2.02, 2.13);
   if (pixels > 0) {
     add("pixels", x, y, k, pixels * alpha);
     const cuts = ramp(p, 2.08, 2.2) * alpha * (1 - 0.6 * ramp(p, 3, 3.2));
-    if (cuts > 0) add("cuts", x, y, STEP * k, steps.length, TALL * k, "red", cuts * 0.5);
+    if (cuts > 0) add("cuts", x, y, STEP * k, steps.length, TALL * k, "cut", cuts * 0.5);
   }
   // The measure beside it.
   const sized = ramp(p, 1.72, 1.9) * alpha;
@@ -231,6 +238,7 @@ function line(add, g, p) {
   if (reading > 0) {
     const hx = x + headAt(p) * STEP * g.read;
     add("path", [[hx, y - 6], [hx, g.row + g.token * 0.55]], "red", reading, 3);
+    add("path", [[hx, y], [hx, g.under]], "cut", reading, 3);
   }
 }
 
@@ -255,9 +263,9 @@ function lens(add, g, p) {
   const [x, y, w, h] = [g.m, from + (free - TALL * k) * 0.45, (2 * around + 1) * STEP * k, TALL * k];
   add("shape", [[x, y], [x + w, y], [x + w, y + h], [x, y + h]], "paper", alpha);
   add("window", x, y, w, h, (i - around) * STEP, k, alpha);
-  add("cuts", x, y, STEP * k, 2 * around + 1, h, "red", alpha * 0.3);
+  add("cuts", x, y, STEP * k, 2 * around + 1, h, "cut", alpha * 0.3);
   const cut = [[x + around * STEP * k, y], [x + (around + 1) * STEP * k, y]];
-  add("path", [...cut, [cut[1][0], y + h], [cut[0][0], y + h], cut[0]], "red", alpha, 4);
+  add("path", [...cut, [cut[1][0], y + h], [cut[0][0], y + h], cut[0]], "cut", alpha, 4);
   const gx = x + w + g.inner * 0.09;
   add("text", "This slice says", gx, y + g.label, g.label + 2, "text", alpha);
   const size = Math.min(h * 0.78, g.inner * 0.4);
@@ -358,7 +366,7 @@ function vote(add, g, t) {
   const words = LINE.split(" ");
   const [a, b, c] = g.rows;
   const name = (text, y, alpha) => alpha && add("text", text, g.m, y - g.table * 0.72 - g.label * 0.75, g.label, "text", alpha);
-  name("Conformer-CTC v3", a, ramp(t, 0.12, 0.24));
+  name(g.model, a, ramp(t, 0.12, 0.24));
   const come = ramp(t, 0.2, 0.38);
   name("PP-OCRv6", b, come);
   name("The vote", c, ramp(t, 0.6, 0.7));
@@ -386,6 +394,12 @@ function vote(add, g, t) {
     }
   }
 }
+
+/**
+ * Below the drawing, a step lasts until its text comes up to the drawing, so the text in turn is never covered.
+ * From the top edges of the texts to the boxes progressAt takes.
+ */
+export const spans = (tops) => tops.map((bottom, i) => ({ top: tops[i - 1] ?? 2 * tops[0] - tops[1], bottom }));
 
 /** Progress from the step boxes on screen: which box holds the reading line, and how far down it. */
 export function progressAt(boxes, y) {

@@ -12,10 +12,11 @@ const lean = (js) => js.replace(/^[ \t]*\/\*[\s\S]*?\*\/[ \t]*$/gm, "").replace(
 
 rmSync("dist", { recursive: true, force: true });
 mkdirSync("dist/steps", { recursive: true });
-writeFileSync("dist/index.html", page(JSON.parse(read("facts.json")), css));
+const facts = JSON.parse(read("facts.json"));
+writeFileSync("dist/index.html", page(facts, css));
 writeFileSync("dist/robots.txt", `User-agent: *\nAllow: /\n\nSitemap: ${SITE}sitemap.xml\n`);
 writeFileSync("dist/sitemap.xml", `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n  <url><loc>${SITE}</loc></url>\n</urlset>\n`);
 for (const file of readdirSync("src")) if (file.endsWith(".js")) writeFileSync(`dist/${file}`, lean(read(`src/${file}`)));
-RESTS.forEach((rest, i) => writeFileSync(`dist/steps/${i + 1}.svg`, still(i + rest, STILL)));
+RESTS.forEach((rest, i) => writeFileSync(`dist/steps/${i + 1}.svg`, still(i + rest, STILL, facts.ocr.table.head[1])));
 cpSync("static", "dist", { recursive: true });
 cpSync("fonts", "dist/fonts", { recursive: true });

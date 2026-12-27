@@ -3,6 +3,9 @@ export const SITE = "https://john-c7.github.io/";
 export const PORTFOLIO = "https://john-charles.vercel.app/";
 
 export const esc = (s) => String(s).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
+/** The page has no emoji, whatever the facts bring. */
+const EMOJI = /(?![©®™])\p{Extended_Pictographic}[\uFE0F\u20E3\u{1F3FB}-\u{1F3FF}]*(\u200D\p{Extended_Pictographic}[\uFE0F\u{1F3FB}-\u{1F3FF}]*)*\s?|[\u{1F1E6}-\u{1F1FF}]{2}\s?/gu;
+const plain = (facts) => JSON.parse(JSON.stringify(facts), (_, v) => (typeof v === "string" ? v.replace(EMOJI, "") : v));
 const link = (href, text) => `<a href="${esc(href)}">${esc(text)}</a>`;
 const each = (items, fn) => items.map(fn).join("\n");
 
@@ -48,27 +51,29 @@ export function finding(table) {
   return holds ? `Fewer wrong characters than a ${size}-parameter TrOCR on every set. More wrong words on IAM.` : table.caption;
 }
 
-// Error rates here run from 0.18% to 28%, so the chart's scale is logarithmic, from 0.1% to 40%.
-export const at = (v) => ((Math.log10(parseFloat(v)) + 1) / (Math.log10(40) + 1)) * 100;
+// Error rates here run from 0.18% to 28%, so the chart's scale is logarithmic, from 0.1% to 40%. Anything outside stands at its end.
+export const at = (v) => Math.min(100, Math.max(0, ((Math.log10(parseFloat(v)) + 1) / (Math.log10(40) + 1)) * 100 || 0));
 const near = (v) => v.toFixed(1);
 
-const STORY = [
+const story = (model) => [
   ["A scan comes in", "Pages arrive crooked, stained and speckled. The first job is to find each line of writing and put a box around it."],
   ["The line is cut out", "It is straightened, cleaned, turned to greyscale and scaled, so that every line is 64 pixels tall."],
-  ["It is read in slices", "Conformer-CTC v3 slides along the ink 4 pixels at a time and names a letter, or a blank, at every step. A line takes about 60 to 80 ms on a laptop CPU."],
+  ["It is read in slices", `${model} slides along the ink 4 pixels at a time and names a letter, or a blank, at every step. A line takes about 60 to 80 ms on a laptop CPU.`],
   ["Repeats merge, blanks drop out", "Merge the repeats, drop the blanks, and the text is left. The blanks are what keep two t’s in a row apart."],
-  ["A second engine gets a vote", "PP-OCRv6 reads the same line. The two readings are lined up and every word is voted on. Where they differ, the word is flagged, and LLM correction may touch flagged words only."],
+  ["A second engine gets a vote", "PP-OCRv6 reads the same line. The two readings are lined up and every word is voted on. Words the vote is unsure of are flagged, and LLM correction may touch flagged words only."],
 ];
 export const STILL = { w: 720, h: 560 };
 
-export function page(f, css) {
+export function page(facts, css) {
+  const f = plain(facts);
   const { person, links, ocr } = f;
   const code = ocr.links.find((l) => l.kind === "github").href;
   const authors = (list) => people(list).map((a) => (a === person.name ? `<b class="me">${esc(a)}</b>` : `<span class="who">${esc(a)}</span>`)).join(", ");
   const description = "John Charles JT researches handwriting recognition: two published papers, measured results for a compact model, and the systems built around them.";
   const iam = ocr.table.rows.map((r) => [r[1], r[0].match(/^IAM, ([\d,]+) lines, characters$/)?.[1]]).find(([, n]) => n);
 
-  const story = each(STORY, ([title, text], i) => `<li class="step"><div class="say"><h3>${title}</h3><p>${text}</p></div><div class="still"><canvas role="img" aria-label="${title}, drawn"></canvas><noscript><img src="steps/${i + 1}.svg" width="${STILL.w}" height="${STILL.h}" loading="lazy" alt="${title}, drawn"></noscript></div></li>`);
+  const [, a, b] = ocr.table.head;
+  const steps = each(story(a), ([title, text], i) => `<li class="step"><div class="say"><h3>${esc(title)}</h3><p>${esc(text)}</p></div><div class="still"><canvas role="img" aria-label="${esc(title)}, drawn"></canvas><img src="steps/${i + 1}.svg" width="${STILL.w}" height="${STILL.h}" loading="lazy" alt="${esc(title)}, drawn"></div></li>`);
 
   const papers = each(f.papers.map((p, i) => ({ ...p, n: i + 1 })), (p) => `<article class="sheet">
 <p class="soft">${esc(p.venue.replace(" — ", ", "))}. ${esc(p.detail)}. ${esc(p.date)}.</p>
@@ -76,13 +81,13 @@ export function page(f, css) {
 <p class="authors">${authors(p.authors)}</p>
 <p>${esc(p.abstract)}</p>
 <div class="actions">${each(p.links, (l, i) => `<a class="button${i ? "" : " full"}" href="${esc(l.href)}">${esc(l.label)}<span class="sr">: ${esc(p.title)}</span></a>`)}
-<details><summary class="button">Cite<span class="sr"> ${esc(p.title)}</span></summary><div class="cite"><pre tabindex="0" role="region" aria-label="BibTeX for paper ${p.n}">${esc(bibtex(p))}</pre><button class="button" data-copy hidden>Copy BibTeX</button></div></details></div>
+<details><summary class="button">Cite<span class="sr"> ${esc(p.title)}</span></summary></details>
+<div class="cite"><pre tabindex="0" role="region" aria-label="BibTeX for paper ${p.n}">${esc(bibtex(p))}</pre><button class="button" data-copy hidden>Copy BibTeX</button></div></div>
 </article>`);
 
-  const [, a, b] = ocr.table.head;
   // Each value sits on the outer side of its dot, so that two close ones never cover each other.
   const cell = (v, other, cls, best) => `<td role="cell" class="dot ${cls} ${parseFloat(v) < parseFloat(other) ? "left" : "right"}" style="--x:${near(at(v))};--mid:${near((at(v) + at(other)) / 2)}"><span>${best ? `<b>${esc(v)}</b>` : esc(v)}</span></td>`;
-  const chart = `<div class="chart"><table role="table">
+  const chart = `<div class="chart" style="--one:${near(at(1))};--ten:${near(at(10))}"><table role="table">
 <caption>${esc(ocr.table.caption)}</caption>
 <thead role="rowgroup"><tr role="row"><th role="columnheader" scope="col"><span class="sr">Test set</span></th><th role="columnheader" scope="col" class="key a">${esc(a)}</th><th role="columnheader" scope="col" class="key b">${esc(b)}</th></tr></thead>
 <tbody role="rowgroup">
@@ -128,8 +133,8 @@ ${each(ocr.table.rows.map((r, i) => [...r, ocr.table.best[i]]), ([name, x, y, be
 <link rel="icon" href="favicon.svg" type="image/svg+xml">
 <link rel="preload" href="fonts/print.woff2" as="font" type="font/woff2" crossorigin>
 <style>${css}</style>
-<script>document.documentElement.classList.add("js");try{const t=localStorage.getItem("theme");if(t==="dark"||t==="light")document.documentElement.dataset.theme=t}catch{}</script>
-<script type="module" src="main.js" onerror="document.documentElement.classList.remove('js')"></script>
+<script>document.documentElement.classList.add("js");addEventListener("load",()=>{const c=document.documentElement.classList;c.contains("ready")||c.remove("js")});try{const t=localStorage.getItem("theme");if(t==="dark"||t==="light")document.documentElement.dataset.theme=t}catch{}</script>
+<script type="module" src="main.js"></script>
 ${["top", "ink", "reading", "pad", "paint", "pen", "glyphs", "story", "ctc", "prep"].map((m) => `<link rel="modulepreload" href="${m}.js">`).join("\n")}
 <script type="application/ld+json">${jsonLd(f)}</script>
 </head>
@@ -162,9 +167,9 @@ ${["top", "ink", "reading", "pad", "paint", "pen", "glyphs", "story", "ctc", "pr
 <p><a class="quiet" href="#papers">Skip to the papers</a></p></div>
 </div>
 <div class="story">
-<div id="stage"><canvas role="img" aria-label="The line “every letter counts” is boxed on a stained page, cut out, read in slices, merged into text and checked against a second engine, as the steps describe"></canvas></div>
+<div id="stage" data-model="${esc(a)}"><canvas role="img" aria-label="The line “every letter counts” is boxed on a stained page, cut out, read in slices, merged into text and checked against a second engine, as the steps describe"></canvas></div>
 <ol class="steps">
-${story}
+${steps}
 </ol>
 </div>
 </section>
@@ -177,9 +182,9 @@ ${story}
 <div class="wrap live">
 <div class="blank"><canvas id="sheet" role="img" aria-label="A sheet to write on. The text field below does the same for typed words."></canvas></div>
 <div class="tools"><button class="button" id="undo">Undo</button><button class="button" id="clear">Clear</button><label for="words">or type a line</label><input id="words" type="text" maxlength="24" autocomplete="off" autocapitalize="off" spellcheck="false"></div>
-<p id="said" role="status">&nbsp;</p>
+<p id="said" role="status" aria-live="off">&nbsp;</p>
 <div id="strip-room" tabindex="0" role="region" aria-label="The prepared line"><canvas id="strip" role="img"></canvas></div>
-<div id="follow"><input type="range" id="position" min="0" max="1" value="0" aria-label="How far the line has been read"><output id="read" for="position">&nbsp;</output></div>
+<div id="follow"><input type="range" id="position" min="0" max="1" value="0" aria-label="How far the line has been read"><output id="read" for="position" aria-live="off">&nbsp;</output></div>
 <p class="soft small">My model isn't running here. The height, the greys and the 4 pixel steps are what it works from, but the clean-up is simplified. Letters under a typed line are laid out from the words themselves, not predicted.</p>
 </div>
 <noscript><p class="wrap">Writing on this page needs JavaScript. The five pictures above show what would happen to your line.</p></noscript>

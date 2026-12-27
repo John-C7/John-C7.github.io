@@ -1,12 +1,12 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { STEP, TALL, collapse } from "../src/ctc.js";
-import { bounds, fromPointer, schedule, upTo, write } from "../src/pen.js";
+import { bounds, fromPointer, schedule, smooth, upTo, write } from "../src/pen.js";
 import { prepare, toGrey, zoom } from "../src/prep.js";
-import { LINE, RESTS, STEPS, WIDE, frame, layout, progressAt, steps, strip } from "../src/story.js";
+import { LINE, RESTS, STEPS, WIDE, frame, layout, progressAt, spans, steps, strip } from "../src/story.js";
 import { still } from "../src/svg.mjs";
 
-const SIZES = [[835, 844], [742, 664], [768, 430], [390, 354], [320, 280]].map(([w, h]) => ({ w, h }));
+const SIZES = [[835, 844], [742, 664], [768, 430], [390, 265], [320, 218]].map(([w, h]) => ({ w, h }));
 const texts = (ops) => ops.filter(([op]) => op === "text");
 
 test("the pen starts with nothing, ends with everything and never goes back", () => {
@@ -43,7 +43,7 @@ test("every point of the story can be drawn at every size, with nothing undefine
   const sound = (v) => (Array.isArray(v) ? v.every(sound) : typeof v === "number" ? Number.isFinite(v) : v !== undefined);
   for (const size of SIZES)
     for (let p = 0; p <= STEPS; p += 0.05) {
-      const ops = frame(p, size);
+      const ops = frame(p, size, "A model");
       assert.ok(ops.length > 0, `${p}`);
       assert.ok(sound(ops), `step ${p} at ${size.w} by ${size.h}`);
     }
@@ -52,7 +52,7 @@ test("every point of the story can be drawn at every size, with nothing undefine
 test("words in the drawing stay on the stage at rest, and rows don't run into each other", () => {
   for (const size of SIZES) {
     for (const [i, rest] of RESTS.entries())
-      for (const [, text, x, y, px, , , align] of texts(frame(i + rest, size))) {
+      for (const [, text, x, y, px, , , align] of texts(frame(i + rest, size, "Conformer-CTC v3"))) {
         // On a phone the strip and its letters scroll past in step 3, so only their height counts there.
         const wide = text.length * px * 0.56;
         assert.ok(y > 0 && y < size.h, `"${text}" at ${y} of ${size.h}`);
@@ -78,6 +78,38 @@ test("the story moves in small steps, so scrolling never makes it jump", () => {
 test("the drawing knows how far the steps have scrolled", () => {
   const boxes = [[100, 300], [300, 500], [500, 700]].map(([top, bottom]) => ({ top, bottom }));
   assert.deepEqual([0, 100, 200, 300, 450, 700, 900].map((y) => progressAt(boxes, y)), [0, 0, 0.5, 1, 1.75, 3, 3]);
+});
+
+test("on a phone, the text of the step in turn is always clear of the drawing", () => {
+  const [line, pitch] = [361, 405];
+  for (let first = 1200; first > -1700; first -= 7) {
+    const tops = Array.from({ length: STEPS }, (_, i) => first + i * pitch);
+    const p = progressAt(spans(tops), line);
+    if (p < STEPS) assert.ok(tops[Math.floor(p)] >= line, `${p}`);
+    if (p > 0 && p < STEPS) assert.ok(tops[Math.floor(p)] <= line + pitch, `${p}`);
+  }
+});
+
+test("the pictures on a phone fill the stage, with about as much room above as below", () => {
+  for (const size of [{ w: 390, h: 265 }, { w: 320, h: 218 }])
+    for (const p of [3.95, 5]) {
+      const ops = frame(p, size, "A model");
+      const ys = ops.flatMap(([op, ...r]) => (op === "text" ? [r[2] - r[3] * 0.72, r[2]] : op === "path" ? r[0].map((c) => c[1]) : []));
+      const [above, below] = [Math.min(...ys), size.h - Math.max(...ys)];
+      assert.ok(above >= 0 && below >= 0 && Math.abs(above - below) < size.h * 0.12 && above + below < size.h * 0.3, `${p} at ${size.w}: ${above} above, ${below} below`);
+    }
+});
+
+test("large ink has no corners", () => {
+  const turn = (s) => Math.max(...s.slice(2).map((c, i) => {
+    const [a, b] = [s[i], s[i + 1]];
+    const [u, v] = [[b[0] - a[0], b[1] - a[1]], [c[0] - b[0], c[1] - b[1]]];
+    return Math.abs(Math.atan2(u[0] * v[1] - u[1] * v[0], u[0] * v[0] + u[1] * v[1]));
+  }), 0);
+  const large = write("write to me").strokes.map((s) => s.map((p) => p.map((v) => v * 280)));
+  const [before, after] = [large, large.map((s) => smooth(s, 2))].map((all) => all.reduce((sum, s) => sum + turn(s), 0));
+  assert.ok(after < before * 0.6, `${before} to ${after}`);
+  for (const [i, s] of large.entries()) assert.deepEqual([smooth(s, 2)[0], smooth(s, 2).at(-1)], [s[0], s.at(-1)], `${i}`);
 });
 
 test("written ink becomes 64 pixels tall and a whole number of steps", () => {
@@ -107,5 +139,5 @@ test("grey is grey, and small strips are shown large", () => {
 });
 
 test("each step has a still picture for readers without JavaScript", () => {
-  for (const [i, rest] of RESTS.entries()) assert.doesNotMatch(still(i + rest, { w: 720, h: 560 }), /NaN|undefined|null/);
+  for (const [i, rest] of RESTS.entries()) assert.doesNotMatch(still(i + rest, { w: 720, h: 560 }, "A model"), /NaN|undefined|null/);
 });

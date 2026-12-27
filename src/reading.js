@@ -1,9 +1,10 @@
 // Scrolls the story. Its drawing comes from story.js, one picture for every point of the way.
 import { colours, fresh, paint } from "./paint.js";
-import { RESTS, STEPS, frame, progressAt } from "./story.js";
+import { RESTS, STEPS, frame, progressAt, spans, strip } from "./story.js";
 
 const scrolls = matchMedia("(prefers-reduced-motion: no-preference) and (min-height: 500px)");
 const steps = [...document.querySelectorAll("#reading .step")];
+const says = steps.map((s) => s.querySelector(".say"));
 const stage = document.querySelector("#stage");
 const canvas = stage.querySelector("canvas");
 let theme = colours();
@@ -14,15 +15,14 @@ let last = 0;
 
 const draw = (on, p) => {
   const { ctx, w, h } = fresh(on);
-  if (w && h) paint(ctx, frame(p, { w, h }), theme);
+  if (w && h) paint(ctx, frame(p, { w, h }, stage.dataset.model), theme);
 };
 
-/** The line on the screen that the text is read at: the middle of what the stage leaves free. */
 function target() {
   const box = stage.getBoundingClientRect();
   const beside = steps[0].getBoundingClientRect().right <= box.left + 1;
-  const y = beside ? innerHeight * 0.55 : box.bottom + (innerHeight - box.bottom) * 0.6;
-  return progressAt(steps.map((s) => s.getBoundingClientRect()), y);
+  if (beside) return progressAt(steps.map((s) => s.getBoundingClientRect()), innerHeight * 0.55);
+  return progressAt(spans(says.map((s) => s.getBoundingClientRect().top)), parseFloat(getComputedStyle(stage).top) + box.height + 48);
 }
 
 function tick(now) {
@@ -53,12 +53,14 @@ export function redraw() {
   } else stills();
 }
 
-new IntersectionObserver(([entry]) => {
-  near = entry.isIntersecting;
+new IntersectionObserver((entries) => {
+  near = entries.at(-1).isIntersecting;
   ask();
 }, { rootMargin: "20% 0px" }).observe(document.querySelector("#reading .story"));
 addEventListener("scroll", ask, { passive: true });
 scrolls.addEventListener("change", redraw);
 redraw();
-document.fonts.load('600 20px "Print"').then(redraw);
+document.fonts.load('600 20px "Print"').then(redraw, redraw);
+// The strip takes a moment to work out, so it is ready before the scroll gets there.
+(self.requestIdleCallback ?? setTimeout)(() => strip());
 if (steps.length !== STEPS) console.warn("The page and the drawing disagree about the number of steps");

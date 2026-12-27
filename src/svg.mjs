@@ -1,7 +1,7 @@
 // The same drawings as SVG files, for readers without JavaScript. Only the build uses this.
 import { frame, strip } from "./story.js";
 
-const C = { field: "#f6bfb5", paper: "#fff", scan: "#fbfafd", shade: "#c3bfd6", stain: "#d9897c", ink: "#151b4a", text: "#151b4a", soft: "#474c78", red: "#c4122f" };
+const C = { field: "#f6bfb5", paper: "#fff", scan: "#fbfafd", shade: "#c3bfd6", stain: "#d9897c", ink: "#151b4a", text: "#151b4a", soft: "#474c78", red: "#c4122f", cut: "#c4122f" };
 const n = (v) => +v.toFixed(1);
 const points = (pts) => pts.map((p) => `${n(p[0])},${n(p[1])}`).join(" ");
 const fade = (alpha) => (alpha < 1 ? ` opacity="${+alpha.toFixed(2)}"` : "");
@@ -33,7 +33,7 @@ const DRAW = {
   window: (x, y, w, h, from, k) => pixels(x - from * k, y, k, Math.floor(from), Math.ceil(from + w / k)),
 };
 
-export function still(progress, size) {
-  const shapes = frame(progress, size).map(([op, ...rest]) => DRAW[op](...rest)).join("");
+export function still(progress, size, model) {
+  const shapes = frame(progress, size, model).map(([op, ...rest]) => DRAW[op](...rest)).join("");
   return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${size.w} ${size.h}" width="${size.w}" height="${size.h}" font-family="'Atkinson Hyperlegible Next',Arial,sans-serif" font-weight="600" stroke-linecap="round" stroke-linejoin="round"><rect width="100%" height="100%" fill="${C.field}"/>${shapes}</svg>\n`;
 }

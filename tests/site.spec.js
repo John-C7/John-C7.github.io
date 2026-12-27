@@ -25,18 +25,32 @@ const shades = (canvas) => canvas.evaluate((el) => {
   for (let i = 0; i < data.length; i += 4 * 97) seen.add(`${data[i] >> 4},${data[i + 1] >> 4},${data[i + 2] >> 4},${data[i + 3] >> 4}`);
   return seen.size;
 });
+const drawing = (canvas) => canvas.evaluate((el) => el.toDataURL());
+/** Waits until a canvas shows the same picture twice in a row, and hands that back. */
+const settled = async (canvas) => {
+  let before;
+  await expect.poll(async () => {
+    const now = await drawing(canvas);
+    const same = now === before;
+    before = now;
+    return same;
+  }, { intervals: [120] }).toBe(true);
+  return before;
+};
+const painted = (page) => page.evaluate(() => new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done))));
 /** Scrolls the story to a point between 0 and 1 of its steps, and waits for the drawing to catch up. */
 const storyAt = async (page, share) => {
   await page.evaluate((s) => {
     const steps = document.querySelector("#reading .steps").getBoundingClientRect();
     scrollTo({ top: scrollY + steps.top + steps.height * s - innerHeight * 0.6, behavior: "instant" });
   }, share);
-  await page.waitForTimeout(700);
+  await settled(page.locator("#stage canvas"));
 };
 
-for (const theme of ["light", "dark"])
-  test(`page is accessible and fits, ${theme}`, async ({ page }) => {
-    await visit(page, theme);
+for (const [theme, motion] of [["light", "reduce"], ["dark", "reduce"], ["light", "no-preference"], ["dark", "no-preference"]])
+  test(`page is accessible and fits, ${theme}, motion ${motion}`, async ({ page }) => {
+    await visit(page, theme, motion);
+    await expect(page.locator("#name")).toHaveAttribute("data-state", "read", { timeout: 15000 });
     expect(await overflow(page)).toBeLessThanOrEqual(0);
     const { violations } = await new AxeBuilder({ page }).withTags(["wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "wcag22aa"]).analyze();
     expect(violations.map((v) => `${v.id}: ${v.nodes.map((n) => `${n.target} ${n.any[0]?.message || ""}`).slice(0, 5).join(" | ")}`)).toEqual([]);
@@ -73,15 +87,51 @@ test("the name is written, read, and can be written again", async ({ page }) => 
 test("the story follows the scroll, and the bar always offers a way out", async ({ page }) => {
   await visit(page, "light", "no-preference");
   const canvas = page.locator("#stage canvas");
-  const picture = () => canvas.evaluate((el) => el.toDataURL().length);
   await storyAt(page, 0.1);
   await expect(canvas).toBeInViewport();
-  const first = await picture();
+  const first = await drawing(canvas);
   expect(await shades(canvas)).toBeGreaterThan(3);
   await storyAt(page, 0.5);
-  expect(await picture()).not.toBe(first);
+  expect((await drawing(canvas)) === first).toBe(false);
   await page.getByRole("navigation").getByRole("link", { name: "Papers" }).click();
   await expect(page.getByRole("heading", { name: "Papers", exact: true })).toBeInViewport();
+});
+
+test("the text of a step is in view and clear of the drawing for as long as it is its turn", async ({ page }) => {
+  await visit(page, "light", "no-preference");
+  if (page.viewportSize().width >= 900) await page.setViewportSize({ width: 390, height: 810 });
+  const hidden = await page.evaluate(async () => {
+    const [stage, ...says] = document.querySelectorAll("#stage, #reading .say");
+    const out = [];
+    scrollTo({ top: scrollY + stage.getBoundingClientRect().top - 48, behavior: "instant" });
+    for (let i = 0; i < 400 && says.at(-1).getBoundingClientRect().top > stage.getBoundingClientRect().bottom + 48; i++) {
+      scrollBy({ top: 16, behavior: "instant" });
+      await new Promise(requestAnimationFrame);
+      const { bottom } = stage.getBoundingClientRect();
+      // The step in turn is the first whose text has not yet come up to the drawing.
+      const say = says.find((s) => s.getBoundingClientRect().top >= bottom + 48);
+      if (say && say.getBoundingClientRect().top > innerHeight) out.push(`${say.innerText.slice(0, 20)} at ${scrollY}`);
+    }
+    return { out, tall: stage.offsetHeight, pitch: says[1].getBoundingClientRect().top - says[0].getBoundingClientRect().top };
+  });
+  expect(hidden.out).toEqual([]);
+  expect(hidden.tall).toBeLessThan(300);
+  expect(hidden.pitch).toBeLessThan(page.viewportSize().height * 0.56);
+});
+
+test("the bar marks one place at most, wherever the page stands", async ({ page }) => {
+  await visit(page);
+  const marks = await page.evaluate(async () => {
+    const seen = [];
+    for (let y = 0; y < document.documentElement.scrollHeight; y += 180) {
+      scrollTo(0, y);
+      await new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done)));
+      const names = [...document.querySelectorAll(".bar [aria-current]")].map((a) => a.textContent);
+      if (names.join() !== seen.at(-1)) seen.push(names.join());
+    }
+    return seen;
+  });
+  expect(marks).toEqual(["", "Papers", "Results", "Projects", "Contact"]);
 });
 
 test("with less motion, all five steps stand as finished pictures", async ({ page }) => {
@@ -90,6 +140,7 @@ test("with less motion, all five steps stand as finished pictures", async ({ pag
   const stills = page.locator(".still canvas");
   await expect(stills).toHaveCount(5);
   for (let i = 0; i < 5; i++) expect(await shades(stills.nth(i)), `step ${i + 1}`).toBeGreaterThan(3);
+  await expect(page.locator("#again")).toBeHidden();
 });
 
 test("motion can be switched off while the page is open", async ({ page }) => {
@@ -107,7 +158,7 @@ test("a typed line is prepared and read, and follows the keyboard", async ({ pag
   await expect(read).toHaveText("write here");
   await page.getByLabel("or type a line").fill("hello billie");
   await expect(read).toHaveText("hello billie");
-  await expect(page.locator("#said")).toHaveText(/^Your line is \d+ × 64 pixels\. The model would read it in \d+ steps\.$/);
+  await expect(page.locator("#said")).toHaveText(/^Your line is \d+ × 64 pixels\. Cut every 4 pixels, that is \d+ slices\.$/);
   await position.focus();
   await page.keyboard.press("Home");
   await expect(position).toHaveAttribute("aria-valuetext", "nothing read yet");
@@ -145,6 +196,34 @@ test("a hand-drawn line is measured, and can be undone and cleared", async ({ pa
   await expect(undo).toHaveAttribute("aria-disabled", "true");
 });
 
+test("what was written stays on the sheet when the screen is turned, and Undo leaves the sample alone", async ({ page }) => {
+  await visit(page);
+  const sheet = page.locator("#sheet");
+  const said = page.locator("#said");
+  const sample = await settled(sheet);
+  await page.getByRole("button", { name: "Undo" }).dispatchEvent("click");
+  expect((await drawing(sheet)) === sample).toBe(true);
+  await sheet.scrollIntoViewIfNeeded();
+  const box = await sheet.boundingBox();
+  await page.mouse.move(box.x + box.width * 0.2, box.y + box.height * 0.2);
+  await page.mouse.down();
+  await page.mouse.move(box.x + box.width * 0.6, box.y + box.height * 0.9, { steps: 6 });
+  await page.mouse.up();
+  await expect(said).toContainText("Your line is");
+  const before = await said.textContent();
+  const { width, height } = page.viewportSize();
+  await page.setViewportSize({ width: height, height: Math.min(width, 520) });
+  await settled(sheet);
+  await expect(said).toHaveText(before);
+  // Nothing has run off the foot of the sheet: its last row is empty and there is ink above it.
+  const ink = await sheet.evaluate((el) => {
+    const count = (y, h) => el.getContext("2d").getImageData(0, y, el.width, h).data.filter((v, i) => i % 4 === 3 && v).length;
+    return [count(0, el.height), count(el.height - 1, 1)];
+  });
+  expect(ink[0]).toBeGreaterThan(50);
+  expect(ink[1]).toBe(0);
+});
+
 test("the page colour can be switched and is remembered", async ({ page }) => {
   await visit(page);
   await page.getByRole("button", { name: "Dark page" }).click();
@@ -155,10 +234,19 @@ test("the page colour can be switched and is remembered", async ({ page }) => {
 
 test("a citation opens from the keyboard", async ({ page }) => {
   await visit(page);
+  const row = page.locator(".sheet .actions").first();
+  for (const actions of await page.locator(".sheet .actions").all()) {
+    const tops = await actions.locator(".button:visible").evaluateAll((all) => all.map((b) => Math.round(b.getBoundingClientRect().top)));
+    expect(tops.length).toBe(3);
+    expect(new Set(tops).size, "links and Cite on one line").toBe(1);
+  }
+  await expect(page.locator(".cite").first()).toBeHidden();
   await page.locator("summary").first().focus();
   await page.keyboard.press("Enter");
   await expect(page.locator("pre").first()).toBeVisible();
   await expect(page.locator("pre").first()).toContainText("@article{nandihal2025");
+  const [cite, all] = await Promise.all([page.locator(".cite").first().boundingBox(), row.boundingBox()]);
+  expect(Math.abs(cite.width - all.width)).toBeLessThan(2);
 });
 
 test("the chart keeps every value on the page and its two dots apart", async ({ page }) => {
@@ -171,6 +259,36 @@ test("the chart keeps every value on the page and its two dots apart", async ({ 
       expect(v.x + v.width).toBeLessThanOrEqual(page.viewportSize().width);
     }
   }
+});
+
+test("the dots come to rest where their values are on the scale", async ({ page }) => {
+  await visit(page, "light", "no-preference");
+  await page.locator(".chart").evaluate((el) => el.scrollIntoView({ block: "center", behavior: "instant" }));
+  const off = () => page.locator("tbody tr").evaluateAll((rows) => Math.max(...rows.flatMap((row) => [...row.querySelectorAll(".dot")].map((dot) => {
+    const [r, d, style] = [row.getBoundingClientRect(), dot.getBoundingClientRect(), getComputedStyle(row)];
+    const [start, side] = [(parseFloat(style.getPropertyValue("--start")) / 100) * (style.getPropertyValue("--start").includes("%") ? r.width : 100), parseFloat(style.getPropertyValue("--side"))];
+    const share = (Math.log10(parseFloat(dot.textContent)) + 1) / (Math.log10(40) + 1);
+    return Math.abs(d.left - (r.left + start + side + (r.width - start - 2 * side) * share));
+  }))));
+  await expect.poll(off).toBeLessThan(1.5);
+});
+
+test("paper gets the five still pictures", async ({ page }) => {
+  await visit(page, "light", "no-preference");
+  await page.emulateMedia({ media: "print" });
+  for (const picture of await page.locator(".still img").all()) await expect(picture).toBeVisible();
+  await expect(page.locator("#stage")).toBeHidden();
+});
+
+test("if a script fails, the page falls back to its still pictures", async ({ browser, baseURL }) => {
+  const context = await browser.newContext({ reducedMotion: "no-preference" });
+  const page = await context.newPage();
+  await page.route("**/story.js", (route) => route.abort());
+  await page.goto(baseURL);
+  await expect(page.locator("html")).not.toHaveClass(/js/);
+  await expect(page.locator(".still img").first()).toBeVisible();
+  await expect(page.locator("#signature span").first()).toBeVisible();
+  await context.close();
 });
 
 test("without JavaScript the page still holds everything", async ({ browser, baseURL }, info) => {
@@ -199,10 +317,10 @@ for (const theme of ["light", "dark"])
       await shot(`top-writing-${ms}`);
     }
     await expect(page.locator("#name")).toHaveAttribute("data-state", /read/, { timeout: 15000 });
-    await page.waitForTimeout(350);
+    await expect.poll(() => page.locator("h1 span").first().evaluate((el) => parseFloat(el.style.getPropertyValue("--seen")))).toBeGreaterThan(30);
     await shot("top-reading");
     await expect(page.locator("#name")).toHaveAttribute("data-state", "read", { timeout: 15000 });
-    await page.waitForTimeout(400);
+    await expect(page.locator("#name .head")).toHaveCSS("opacity", "0");
     await shot("top");
     await page.locator("#reading").evaluate((el) => el.scrollIntoView({ behavior: "instant" }));
     await shot("reading");
@@ -212,16 +330,17 @@ for (const theme of ["light", "dark"])
     }
     for (const id of SECTIONS) {
       await page.locator(`#${id}`).evaluate((el) => el.scrollIntoView({ behavior: "instant" }));
-      await page.waitForTimeout(id === "contact" ? 1000 : 300);
+      // The last line of the page is caught half written.
+      await (id === "contact" ? page.waitForTimeout(1000) : painted(page));
       await shot(id);
     }
-    await page.waitForTimeout(2200);
+    await settled(page.locator("#farewell canvas"));
     await shot("contact-written");
     await page.locator("#results .chart").evaluate((el) => el.scrollIntoView({ block: "center", behavior: "instant" }));
-    await page.waitForTimeout(300);
+    await painted(page);
     await shot("results-chart");
     await page.emulateMedia({ reducedMotion: "reduce" });
-    await page.waitForTimeout(500);
+    await expect(page.locator(".still canvas").last()).toBeVisible();
     await page.screenshot({ path: `screenshots/${info.project.name}-${theme}-full.png`, fullPage: true });
   });
 

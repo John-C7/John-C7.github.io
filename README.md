@@ -41,7 +41,8 @@ npm run facts -- portfolio
 
 ```bash
 npm ci
-npm test                              # the drawings, the reading rule, the facts and the citations
+npm test                              # the drawings, the reading rule, the facts and the citations; also runs before publishing
+npm run test:editorial                # how the page is worded; on pull requests only, so new facts can't hold up publishing
 npx playwright install chromium       # once
 npm run build && npm run test:e2e     # desktop and phone, light and dark, with axe; pictures and video in screenshots/
 npm run og                            # redraws static/og.png while `npm run serve` runs

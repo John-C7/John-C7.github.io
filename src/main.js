@@ -66,11 +66,18 @@ for (const b of document.querySelectorAll("[data-copy]")) {
 }
 
 /* Mark where the reader is -------------------------------------------------- */
-const links = new Map([...document.querySelectorAll(".bar nav a")].map((a) => [a.hash.slice(1), a]));
-const here = new IntersectionObserver((entries) => {
-  for (const { isIntersecting, target } of entries) {
-    const link = links.get(target.id);
-    isIntersecting ? link.setAttribute("aria-current", "true") : link.removeAttribute("aria-current");
-  }
-}, { rootMargin: "-45% 0px -54%" });
-for (const id of links.keys()) here.observe(document.getElementById(id));
+const links = [...document.querySelectorAll(".bar nav a")];
+const places = links.map((a) => $(a.hash));
+let current = -1;
+const mark = () => {
+  const now = places.findLastIndex((el) => el.getBoundingClientRect().top <= innerHeight * 0.45);
+  if (now === current) return;
+  links[current]?.removeAttribute("aria-current");
+  links[now]?.setAttribute("aria-current", "true");
+  current = now;
+};
+addEventListener("scroll", mark, { passive: true });
+mark();
+
+// Without this by the time the page has loaded, it goes back to what it is without scripts.
+root.classList.add("ready");

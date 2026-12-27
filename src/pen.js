@@ -49,8 +49,8 @@ export function schedule(strokes) {
       const [a, c] = [s[i - 1], s[i + 1] ?? p];
       const step = Math.hypot(p[0] - a[0], p[1] - a[1]);
       const turn = Math.abs(Math.atan2((p[0] - a[0]) * (c[1] - p[1]) - (p[1] - a[1]) * (c[0] - p[0]), (p[0] - a[0]) * (c[0] - p[0]) + (p[1] - a[1]) * (c[1] - p[1])));
-      const edge = Math.min(i, s.length - i) < 3 ? 1.6 : 1;
-      return (t += (step / size) * (1 + 2.2 * Math.min(1, turn)) * edge);
+      const edge = Math.min(i, s.length - i) < s.length / 8 ? 1.6 : 1;
+      return (t += (step / size) * (1 + 2.2 * Math.min(1, (turn * size) / (step || 1) / 10)) * edge);
     });
   });
   return times.map((s) => s.map((v) => v / (t || 1)));
@@ -83,16 +83,22 @@ export function fromPointer(samples, size) {
     const want = pressure === null ? size * (1.25 - 0.6 * Math.min(1, speed / 1.6)) : size * (0.45 + 1.1 * pressure);
     return [x, y, (r += (want - r) * 0.3)];
   });
-  const out = [nib[0]];
-  // Curves run between midpoints with the samples as control points, so no corner shows.
-  for (let i = 1; i < nib.length; i++) {
-    const [a, c, b] = [i === 1 ? nib[0] : mid(nib[i - 2], nib[i - 1]), nib[i - 1], mid(nib[i - 1], nib[i])];
-    const n = Math.max(1, Math.ceil(Math.hypot(b[0] - a[0], b[1] - a[1]) / 3));
+  return smooth(nib, 3);
+}
+
+/** Curves between midpoints with the points as control points, so no corner shows. */
+export function smooth(line, step) {
+  // The width is evened out a little too, or its small steps show along the edge.
+  const pts = line.map((p, i) => (i && line[i + 1] ? [p[0], p[1], (line[i - 1][2] + 2 * p[2] + line[i + 1][2]) / 4] : p));
+  const out = [pts[0]];
+  for (let i = 1; i < pts.length; i++) {
+    const [a, c, b] = [i === 1 ? pts[0] : mid(pts[i - 2], pts[i - 1]), pts[i - 1], mid(pts[i - 1], pts[i])];
+    const n = Math.max(1, Math.ceil(Math.hypot(b[0] - a[0], b[1] - a[1]) / step));
     for (let k = 1; k <= n; k++) {
       const u = k / n;
       out.push(a.map((v, j) => (1 - u) ** 2 * v + 2 * u * (1 - u) * c[j] + u * u * b[j]));
     }
   }
-  return [...out, nib.at(-1)];
+  return [...out, pts.at(-1)];
 }
 const mid = (a, b) => a.map((v, i) => (v + b[i]) / 2);

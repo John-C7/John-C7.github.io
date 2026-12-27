@@ -3,7 +3,8 @@ import { TALL } from "./ctc.js";
 import { strip } from "./story.js";
 
 const FACE = '"Print", "Print Fallback", sans-serif';
-const FIXED = { shade: "#c3bfd6", stain: "#d9897c", ink: "#151b4a" };
+// Paper is light in both themes, so what is drawn on it keeps its colour.
+const FIXED = { shade: "#c3bfd6", stain: "#d9897c", ink: "#151b4a", cut: "#c4122f" };
 
 /** The page's colours, read once for each theme. */
 export function colours() {
@@ -33,7 +34,15 @@ export function nibs(strokes, path = new Path2D()) {
   return path;
 }
 const paths = new WeakMap();
-const pathOf = (strokes) => paths.get(strokes) ?? (paths.set(strokes, nibs(strokes)), paths.get(strokes));
+/** The path of one stroke, made once. */
+export function pathOf(stroke) {
+  if (!paths.has(stroke)) paths.set(stroke, nibs([stroke]));
+  return paths.get(stroke);
+}
+const pathOfAll = (strokes) => {
+  if (!paths.has(strokes)) paths.set(strokes, nibs(strokes));
+  return paths.get(strokes);
+};
 
 /** Grey pixels as a small picture, to be drawn larger without smoothing. */
 export function picture({ w, h, grey }) {
@@ -70,7 +79,7 @@ const DRAW = {
     ctx.globalAlpha = alpha;
     ctx.fillStyle = c[colour];
     ctx.transform(...matrix);
-    ctx.fill(pathOf(strokes));
+    ctx.fill(pathOfAll(strokes));
     ctx.restore();
   },
   specks(ctx, c, dots, colour, alpha) {
