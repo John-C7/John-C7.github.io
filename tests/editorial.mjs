@@ -34,7 +34,8 @@ test("the words are found without the code around them", () => {
 });
 
 test("no emoji and no exclamation marks reach the page", () => {
-  assert.doesNotMatch(words(html), /\p{Extended_Pictographic}|!/u);
+  // Without the Lean file, whose first comment opens with "/-!".
+  assert.doesNotMatch(words(page(facts, "")), /\p{Extended_Pictographic}|!/u);
 });
 
 test("proofgate is shown as private, with what works and what is still a design", () => {
