@@ -46,8 +46,11 @@ jobs:
         with:
           path: dist
 
+  lean:
+    uses: ./.github/workflows/lean.yml
+
   deploy:
-    needs: build
+    needs: [build, lean]
     runs-on: ubuntu-latest
     permissions:
       pages: write

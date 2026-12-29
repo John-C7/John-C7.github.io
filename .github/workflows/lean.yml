@@ -1,0 +1,28 @@
+name: Lean
+
+on:
+  workflow_call:
+
+permissions:
+  contents: read
+
+jobs:
+  proof:
+    name: Lean proof
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    env:
+      LEAN_VERSION: 4.37.1
+      LEAN_SHA256: dd354d8f12414de3ca9c53290c70c38f4272bd6d6c9b659da24fd3438873bea1
+    steps:
+      - uses: actions/checkout@v6
+      - name: Install the pinned Lean release
+        run: |
+          name=lean-$LEAN_VERSION-linux
+          curl -fsSL --retry 3 -o "$RUNNER_TEMP/lean.tar.zst" \
+            "https://github.com/leanprover/lean4/releases/download/v$LEAN_VERSION/$name.tar.zst"
+          echo "$LEAN_SHA256  $RUNNER_TEMP/lean.tar.zst" | sha256sum --check
+          tar --zstd -xf "$RUNNER_TEMP/lean.tar.zst" -C "$RUNNER_TEMP"
+          echo "$RUNNER_TEMP/$name/bin" >> "$GITHUB_PATH"
+      # A warning fails too, so a proof left open with sorry can't pass.
+      - run: lean -DwarningAsError=true lean/Band.lean

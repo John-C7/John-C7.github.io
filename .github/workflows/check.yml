@@ -19,6 +19,7 @@ jobs:
           cache: npm
       - run: npm ci
       - run: npm test
+      - run: npm run test:editorial
       - run: npm run build
       - run: npx playwright install --with-deps chromium
       - run: npm run test:e2e
@@ -28,3 +29,5 @@ jobs:
           name: screenshots
           path: screenshots
           if-no-files-found: ignore
+  lean:
+    uses: ./.github/workflows/lean.yml
