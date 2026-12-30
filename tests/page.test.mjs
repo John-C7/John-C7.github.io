@@ -2,6 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { BLANK, collapse, layOut } from "../src/ctc.js";
+import { from, stops } from "../src/stops.js";
 import { at, bibtex, byMonth, code, jsonLd, page, SITE } from "../src/page.mjs";
 
 // The facts change without a commit here, and these tests stand between them and the published page. So what is
@@ -99,8 +100,20 @@ test("three or more awards of one month are held together, and none is lost", ()
 });
 
 test("every fact is on the page", () => {
-  const strings = [...facts.education.flatMap((e) => [e.school, e.score]), ...facts.work.flatMap((w) => [w.company, w.role, ...w.lines]), ...facts.ocr.decisions.flatMap((d) => [d.choice, d.why]), ...facts.hackathons.map((h) => h.title), ...facts.planned.flatMap((p) => [p.blurb, p.status]), facts.ocr.more, facts.ocr.table.note];
+  const strings = [...facts.education.flatMap((e) => [e.school, e.score]), ...facts.work.flatMap((w) => [w.company, w.role, ...w.lines]), ...facts.hackathons.map((h) => h.title), ...facts.planned.flatMap((p) => [p.blurb, p.status]), facts.ocr.more, facts.ocr.table.note];
   for (const s of strings) assert.ok(html.includes(s.replace(/&/g, "&amp;").replace(/"/g, "&quot;")), s);
+});
+
+test("turning pages stops at sections, skips no line and never moves by only a few", () => {
+  const [high, end] = [800, 4300];
+  const all = stops([0, 760, 1200, 1300, 4000], high, end);
+  assert.deepEqual(all, [0, 736, 1200, 1936, 2672, 3408, 4000, 4300]);
+  for (const [i, y] of all.entries()) if (i) assert.ok(y - all[i - 1] <= high, `${all[i - 1]} to ${y}`);
+  assert.equal(from(all, 0, -1), undefined);
+  assert.equal(from(all, end, 1), undefined);
+  assert.equal(from(all, 1000, 1), 1200);
+  assert.equal(from(all, 1000, -1), 736);
+  assert.deepEqual(stops([0], 800, 0), [0]);
 });
 
 test("every pen mark has an id of its own", () => {

@@ -1,5 +1,6 @@
 import "./read.js";
 import "./prove.js";
+import "./turn.js";
 
 const root = document.documentElement;
 const $ = (sel) => document.querySelector(sel);

@@ -23,10 +23,11 @@ npm run serve     # http://127.0.0.1:4180
 | `src/ctc.js`, `src/line.js`, `src/read.js` | Figure 1: the merging rule, the line with its steps, and the reading |
 | `src/band.js`, `src/graph.js`, `src/prove.js` | Figure 2: the price band, its graph, and the buttons around it |
 | `lean/Band.lean` | The same band with its proof. The page shows this file, and `lean.yml` runs Lean on it |
+| `src/stops.js`, `src/turn.js` | Left and right arrow keys turning the page, on wide screens |
 | `src/script.js`, `src/main.js` | Writing on a canvas; the theme, copy buttons and pen marks |
 | `scripts/ink.py` | Finds the pen strokes inside the handwriting font. Run it again only for new letters |
 
-Both figures are in the page as finished pictures, so it reads the same without JavaScript. `pen.js`, `marks.js`, `ctc.js`, `line.js`, `band.js` and `graph.js` never touch the page, so `npm test` covers them without a browser.
+Both figures are in the page as finished pictures, so it reads the same without JavaScript. `pen.js`, `marks.js`, `ctc.js`, `line.js`, `band.js`, `graph.js` and `stops.js` never touch the page, so `npm test` covers them without a browser.
 
 `facts.json` is copied from the data files in [React-Vercel-Portfolio](https://github.com/John-C7/React-Vercel-Portfolio), so a paper or a number is written once and both sites agree. The wording and design here are this page's own. To copy the facts by hand:
 

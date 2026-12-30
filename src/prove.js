@@ -13,6 +13,8 @@ let placed = 0;
 let sliding = false;
 
 const paint = (t) => {
+  // Before the first layout there is no room to draw in. The observer below paints once there is.
+  if (!graph.clientWidth) return;
   const svg = graph.firstElementChild;
   svg.setAttribute("viewBox", `0 0 ${graph.clientWidth} ${HIGH}`);
   svg.innerHTML = scene(events, cancel.checked, graph.clientWidth, t);

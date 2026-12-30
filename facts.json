@@ -53,41 +53,35 @@
   ],
   "ocr": {
     "table": {
-      "caption": "Conformer-CTC v3 against a fine-tuned 334M-parameter TrOCR. Lower is better.",
+      "caption": "Conformer-CTC v4.1 against a fine-tuned 334M-parameter TrOCR. Lower is better.",
       "head": [
         "Test set",
-        "Conformer-CTC v3",
+        "Conformer-CTC v4.1",
         "TrOCR"
       ],
       "rows": [
         [
           "IAM, 2,915 lines, characters",
-          "4.84%",
+          "4.32%",
           "5.24%"
         ],
         [
           "IAM, 2,915 lines, words",
-          "16.37%",
+          "14.95%",
           "13.00%"
         ],
         [
-          "Bentham, 1,084 lines, characters",
-          "2.95%",
-          "3.88%"
-        ],
-        [
           "Hard-ASCII, 200 synthetic lines, characters",
-          "0.18%",
+          "0.34%",
           "28.27%"
         ]
       ],
       "best": [
         1,
         2,
-        1,
         1
       ],
-      "note": "One training run, measured on 24 December 2026 (docs/findings.md). Not yet reproduced with the repository's separate scoring script. TrOCR wins on whole words on IAM. Hard-ASCII is a synthetic stress set for dates, codes and symbols, in a style the Conformer also trained on."
+      "note": "One training run of the 17 MB INT8 model, December 2026 (docs/findings.md). TrOCR wins on whole words on IAM. Hard-ASCII is a synthetic stress set for dates, codes and symbols, in a style the Conformer also trained on; its score here joins punctuation to words. Bentham has only been measured with v3: 2.95% against 3.88% for TrOCR."
     },
     "more": "The papers report the first system on its own test set: character error fell from 15% to 7% with the ensemble and to 5% with LLM correction, and word error from 25% to 8%. Those numbers and the ones above come from different systems and data, so they can't be compared directly.",
     "links": [
@@ -105,28 +99,6 @@
         "label": "ACN paper",
         "href": "https://digitalxplore.org/proceeding.php?pid=3076",
         "kind": "paper"
-      }
-    ],
-    "decisions": [
-      {
-        "choice": "A small CTC model instead of a large decoder",
-        "why": "It runs on a laptop CPU at about 60 to 80 ms a line, and CTC output stays tied to what is on the page.",
-        "cost": "The larger TrOCR still gets more whole words right on IAM."
-      },
-      {
-        "choice": "More data before more architecture",
-        "why": "Trained on IAM alone, the same model stayed at 12.6% character error. Pretraining on four datasets took it to 4.84%.",
-        "cost": "A longer, two-stage training run on a GPU."
-      },
-      {
-        "choice": "Constrain the LLM",
-        "why": "Correction is limited to flagged words, with numbers and names protected and an audit trail.",
-        "cost": "It fixes less than free rewriting would. Its gain on the new pipeline hasn't been measured yet."
-      },
-      {
-        "choice": "Keep the negative results",
-        "why": "A v4 design failed to learn and an n-gram rescorer made things worse. Both are written up in the repository, and neither is switched on.",
-        "cost": ""
       }
     ]
   },
@@ -157,7 +129,7 @@
   "planned": [
     {
       "title": "proofgate",
-      "status": "First version works on a made-up exchange: seven rules proved, three checked on short runs. The merge queue is still a design.",
+      "status": "All ten rules of a made-up exchange and four contract invariants are proved, and CI refuses all 35 deliberately bad changes. The merge queue runs in a simulator and is not joined to a live one yet.",
       "blurb": "Verifiable merge requests: business rules written once in Lean 4, and a merge queue that asks each change for evidence it keeps them, by proof, bounded check or property test."
     }
   ],

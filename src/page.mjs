@@ -103,6 +103,14 @@ ${body}
 </div>
 </section>`;
 
+/** Small marks beside the contact links, drawn in the colour of the text. */
+const ICONS = {
+  Email: '<path fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" d="M2 4.5h20v15H2zl10 8 10-8"/>',
+  LinkedIn: '<path d="M20.45 20.45h-3.56v-5.57c0-1.33-.03-3.04-1.85-3.04-1.86 0-2.14 1.45-2.14 2.94v5.67H9.34V9h3.42v1.56h.05c.48-.9 1.64-1.85 3.37-1.85 3.6 0 4.27 2.37 4.27 5.46v6.28ZM5.34 7.43a2.06 2.06 0 1 1 0-4.13 2.06 2.06 0 0 1 0 4.13ZM7.12 20.45H3.56V9h3.56v11.45ZM22.22 0H1.77C.79 0 0 .77 0 1.73v20.54C0 23.23.79 24 1.77 24h20.45c.98 0 1.78-.77 1.78-1.73V1.73C24 .77 23.2 0 22.22 0Z"/>',
+  GitHub: '<path d="M12 .5a11.5 11.5 0 0 0-3.64 22.41c.58.1.79-.25.79-.56v-2c-3.2.7-3.88-1.37-3.88-1.37-.53-1.33-1.28-1.69-1.28-1.69-1.05-.72.08-.7.08-.7 1.16.08 1.77 1.19 1.77 1.19 1.03 1.77 2.71 1.26 3.37.96.1-.75.4-1.26.73-1.55-2.56-.29-5.25-1.28-5.25-5.69 0-1.26.45-2.29 1.19-3.1-.12-.29-.52-1.46.11-3.05 0 0 .97-.31 3.17 1.18a11 11 0 0 1 5.77 0c2.2-1.49 3.17-1.18 3.17-1.18.63 1.59.23 2.76.11 3.05.74.81 1.19 1.84 1.19 3.1 0 4.42-2.7 5.39-5.27 5.68.41.36.78 1.06.78 2.14v3.17c0 .31.21.67.8.56A11.5 11.5 0 0 0 12 .5Z"/>',
+};
+const reach = (kind, items) => `<nav class="reach ${kind}" aria-label="Get in touch"><ul>${items.map(([name, href]) => `<li><a href="${esc(href)}"><svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">${ICONS[name]}</svg>${name}</a></li>`).join("")}</ul></nav>`;
+
 const LINE = "read this slowly";
 const COUNT = ["", "", "", "three", "four", "five", "six"];
 
@@ -142,7 +150,7 @@ ${/\bCER\b/.test(p.abstract) && /\bWER\b/.test(p.abstract) ? note("CER counts wr
   const results = `<p>${esc(ocr.table.caption)} The compact one is mine: small enough to read a line on a laptop CPU.</p>
 <table role="table">
 <caption class="sr">${esc(ocr.table.caption)}</caption>
-<thead role="rowgroup"><tr role="row"><th role="columnheader" scope="col"><span class="sr">Test set</span></th><th role="columnheader" scope="col">${key("a")}${esc(a.replace("-CTC v3", ""))}</th><th role="columnheader" scope="col">${key("b")}${esc(b)}</th><th role="columnheader" scope="col" class="sr">Both, on a log scale</th></tr></thead>
+<thead role="rowgroup"><tr role="row"><th role="columnheader" scope="col"><span class="sr">Test set</span></th><th role="columnheader" scope="col">${key("a")}${esc(a.replace(/-CTC v[\d.]+/, ""))}</th><th role="columnheader" scope="col">${key("b")}${esc(b)}</th><th role="columnheader" scope="col" class="sr">Both, on a log scale</th></tr></thead>
 <tbody role="rowgroup">
 ${each(ocr.table.rows.map((r, i) => [...r, ocr.table.best[i]]), ([name, x, y, won]) => `<tr role="row"><th role="rowheader" scope="row">${esc(name)}</th><td role="cell">${best(x, won === 1)}</td><td role="cell">${best(y, won === 2)}${won === 2 ? note("TrOCR wins this one", 1, "inrow") : ""}</td>${dots(x, y)}</tr>`)}
 </tbody>
@@ -180,8 +188,6 @@ ${note("further left is better", 1)}
 <div class="code gap">${code(lean, [["def Safe", "the rule: every order, no exceptions"], ["def step", "one event in, the next book out"], ["theorem always_safe", "a list of events, however long"]], (words) => note(words, 1))}</div>
 <p class="links gap">${link("https://github.com/John-C7/john-c7.github.io/blob/main/lean/Band.lean", "Band.lean on GitHub")}</p>`;
 
-  const choices = each(ocr.decisions, (d) => `<div class="item"><h3>${esc(d.choice)}</h3><p>${esc(d.why)}${d.cost ? ` <span class="soft">The price: ${esc(d.cost[0].toLowerCase() + d.cost.slice(1))}</span>` : ""}</p></div>`);
-
   const projects = each(f.projects, (p) => `<article class="item"><h3>${esc(p.title)} <span class="kind">${p.visibility === "private" ? "private" : "open source"}</span></h3>
 <p${/^["“]/.test(p.summary) ? ' class="hang"' : ""}>${esc(p.summary.replace(/"([^"]+)"/g, "“$1”"))}</p>
 <p class="links">${link(`${PORTFOLIO}#/case/${p.id}`, `${p.title}, drawn and explained`)} ${each(p.links, (l) => `<a href="${esc(l.href)}">${esc(l.label)}<span class="sr"> for ${esc(p.title)}</span></a>`)}</p></article>`)
@@ -195,12 +201,13 @@ ${note("further left is better", 1)}
   const work = each(f.work, (w) => `<div class="item"><h3>${esc(w.company)}</h3><p class="soft">${esc(w.role)}, ${esc(w.period.replace(" — ", " to ").replace("Joined", "joined"))}</p>${each(w.lines, (l) => `<p>${esc(l)}</p>`)}</div>`);
 
   const sections = [
-    ["papers", "Papers", papers], ["results", "Results", results], ["proofs", "Proofs", proofs], ["choices", "Choices, and what failed", choices],
+    ["papers", "Papers", papers], ["results", "Results", results], ["proofs", "Proofs", proofs],
     ["projects", "Projects", projects], ["education", "Education", education], ["awards", "Awards and organising", awards], ["work", "Work", work],
     ["contact", "Contact", `<p>Write to me about handwriting recognition, documents or either paper: ${link(`mailto:${person.email}`, person.email)}.</p>
 <p class="links">${link(links.github, "GitHub")} ${link(links.linkedin, "LinkedIn")} ${link(links.kaggle, "Kaggle")} ${link(PORTFOLIO, "Projects site")}</p>
 <p class="gap">${link("#contents", "Back to the contents")}</p>`],
   ];
+  const ways = [["Email", `mailto:${person.email}`], ["LinkedIn", links.linkedin], ["GitHub", links.github]];
   const contents = ["papers", "results", "proofs", "projects", "education", "contact"].map((id) => sections.find((s) => s[0] === id));
 
   return `<!doctype html>
@@ -228,7 +235,7 @@ ${note("further left is better", 1)}
 <style>${css}</style>
 <script>document.documentElement.classList.add("js");addEventListener("load",()=>{const c=document.documentElement.classList;c.contains("ready")||c.remove("js")});try{const t=localStorage.getItem("theme");if(t==="dark"||t==="light")document.documentElement.dataset.theme=t}catch{}</script>
 <script type="module" src="main.js"></script>
-${["read", "prove", "script", "pen", "glyphs", "line", "ctc", "band", "graph", "marks"].map((m) => `<link rel="modulepreload" href="${m}.js">`).join("\n")}
+${["read", "prove", "script", "pen", "glyphs", "line", "ctc", "band", "graph", "marks", "turn", "stops"].map((m) => `<link rel="modulepreload" href="${m}.js">`).join("\n")}
 <script type="application/ld+json">${jsonLd(f)}</script>
 </head>
 <body>
@@ -237,10 +244,13 @@ ${["read", "prove", "script", "pen", "glyphs", "line", "ctc", "band", "graph", "
 <button id="theme" hidden>Dark page</button>
 <main>
 <div class="row" id="top">
-<header><p class="today"><span class="sr">This page is from </span><time datetime="${date.toISOString().slice(0, 10)}">${date.toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric", timeZone: "UTC" })}</time></p></header>
+<header><p class="today"><span class="sr">This page is from </span><time datetime="${date.toISOString().slice(0, 10)}">${date.toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric", timeZone: "UTC" })}</time></p>
+${reach("aside", ways)}
+<p class="turn soft needs-js"><kbd aria-hidden="true">←</kbd> <kbd aria-hidden="true">→</kbd> <span class="sr">Left and right arrow keys </span>turn page</p></header>
 <div class="body">
 <h1>${esc(person.name)}</h1>
 <p class="lede">I teach small models to read handwriting, and build the systems around them. By day I'm an ${esc(person.role)} at ${esc(person.company)} in ${esc(person.location.split(",")[0])}.</p>
+${reach("inline", ways.slice(0, 2))}
 <nav id="contents" aria-label="Contents"><ul>${contents.map(([id, name]) => `<li>${link(`#${id}`, name)}</li>`).join("")}</ul></nav>
 
 <figure id="fig-1">

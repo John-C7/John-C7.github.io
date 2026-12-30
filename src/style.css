@@ -55,6 +55,11 @@ ol, ul { list-style: none; }
 #contents a[aria-current] { color: var(--red-text); text-decoration-thickness: 2px; }
 button, summary { font: inherit; color: var(--pen); background: none; border: 0; cursor: pointer; text-decoration: underline 1px; text-underline-offset: 3px; }
 summary { width: fit-content; }
+.reach ul { display: flex; flex-wrap: wrap; gap: 0 24px; }
+.reach a { display: inline-block; padding: 6px 0; margin: -6px 0; }
+.reach svg { width: 17px; height: 17px; margin-right: 8px; vertical-align: -2px; }
+.reach.inline { margin-top: var(--l); }
+.reach.aside, .turn { display: none; }
 #theme { position: absolute; right: var(--gutter); top: var(--l); z-index: 1; }
 .today, .note, .run { font-family: "Hand", cursive; font-kerning: none; }
 .today, .note { position: relative; top: 1px; font-size: 24px; }
@@ -183,12 +188,19 @@ pre { font: 400 14px/var(--l) ui-monospace, "SF Mono", Menlo, Consolas, "DejaVu 
 .short li { padding-left: 48px; }
 
 @media (min-width: 900px) {
-  :root { --margin: 216px; --gutter: 40px; }
+  :root { --margin: 176px; --gutter: 28px; }
+  /* The page starts at the left edge of the window, so the red line stays close to it on a wide screen. */
+  .sheet { margin-left: 0; }
   .sheet::before { content: ""; position: absolute; top: 0; bottom: 0; left: calc(var(--gutter) + var(--margin) - 24px); width: 1px; background: var(--red); opacity: 0.65; box-shadow: 4px 0 var(--red); }
   .row { display: grid; grid-template-columns: calc(var(--margin) - 48px) minmax(0, 1fr); column-gap: 48px; padding-top: calc(var(--l) * 3); }
   .row > header { text-align: right; }
   .row > header h2 { position: sticky; top: calc(var(--l) - 2px); margin-left: auto; }
   .today { top: calc(var(--l) + 1px); }
+  .reach.inline { display: none; }
+  .reach.aside { display: block; margin-top: calc(var(--l) * 2); }
+  .reach.aside ul { display: block; }
+  .turn { display: block; margin-top: var(--l); font-size: 16px; white-space: nowrap; }
+  .turn kbd { font: inherit; }
   h1 { font-size: 60px; top: 5px; }
   .lede { font-size: 26px; top: -2px; }
 }
@@ -229,6 +241,15 @@ pre { font: 400 14px/var(--l) ui-monospace, "SF Mono", Menlo, Consolas, "DejaVu 
   .dated li:not(.held) { grid-template-columns: 4.6em 1fr; }
 }
 
+/* The arrow keys turn a page over its left edge, like a notebook's. */
+@keyframes leave { 85% { opacity: 1; } to { transform: perspective(2400px) rotateY(-90deg); opacity: 0; } }
+::view-transition { background: var(--paper); }
+::view-transition-group(root) { animation: none; }
+::view-transition-image-pair(root) { isolation: auto; }
+::view-transition-old(root), ::view-transition-new(root) { animation: none; mix-blend-mode: normal; transform-origin: 0 50%; }
+.turn-on::view-transition-old(root) { z-index: 1; animation: leave 0.45s cubic-bezier(0.4, 0, 0.6, 1) both; }
+.turn-back::view-transition-new(root) { z-index: 1; animation: leave 0.45s cubic-bezier(0.4, 0, 0.6, 1) reverse both; }
+
 @media (prefers-reduced-motion: reduce) { html { scroll-behavior: auto; } }
 @media screen and (prefers-reduced-motion: no-preference) {
   .js .mark:not(.drawn) mask path { stroke-dashoffset: 1.1; }
@@ -239,6 +260,6 @@ pre { font: 400 14px/var(--l) ui-monospace, "SF Mono", Menlo, Consolas, "DejaVu 
 }
 @media print {
   body { background: none; }
-  #theme, .controls, #contents, #head, .needs-js { display: none !important; }
+  #theme, .controls, #contents, .turn, #head, .needs-js { display: none !important; }
   .row > header h2 { position: static; }
 }

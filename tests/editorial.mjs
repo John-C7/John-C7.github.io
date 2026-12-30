@@ -38,11 +38,11 @@ test("no emoji and no exclamation marks reach the page", () => {
   assert.doesNotMatch(words(page(facts, "")), /\p{Extended_Pictographic}|!/u);
 });
 
-test("proofgate is shown as private, with what works and what is still a design", () => {
+test("proofgate is shown as private, with what is proved and what is still to come", () => {
   const row = html.split("<article").find((part) => part.includes("<h3>proofgate "));
   assert.match(row, />private</);
   assert.match(row, /made-up exchange/);
-  assert.match(row, /still a design/);
+  assert.match(row, /simulator/);
 });
 
 test("public projects link to their code", () => {

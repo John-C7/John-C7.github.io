@@ -20,7 +20,7 @@ const facts = {
   person: { ...pick(content.profile, "name", "location", "email"), ...pick(content.experience[0], "role", "company") },
   links: pick(content.links, "github", "linkedin", "kaggle"),
   papers: content.research.map((r) => pick(r, "title", "venue", "detail", "date", "isoDate", "authors", "abstract", "links")),
-  ocr: { ...pick(ocr, "table", "more", "links"), decisions: ocr.decisions.map((d) => pick(d, "choice", "why", "cost")) },
+  ocr: pick(ocr, "table", "more", "links"),
   projects: content.featured.filter((f) => f.id !== "ocr-llm").map((f) => pick(f, "id", "title", "kicker", "visibility", "summary", "links")),
   planned: content.drawingBoard.filter((d) => d.title === "proofgate").map((d) => pick(d, "title", "status", "blurb")),
   hackathons: content.hackathonWins.map((f) => pick(f, "title", "kicker", "summary", "links")),

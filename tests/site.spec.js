@@ -76,7 +76,7 @@ test("the first screen holds the name, the sentence and the contents", async ({ 
   for (const [width, height] of isMobile(info) ? [[390, 844], [360, 740]] : [[1440, 900], [1280, 720], [768, 1024]]) {
     await page.setViewportSize({ width, height });
     await visit(page);
-    for (const target of [page.getByRole("heading", { level: 1 }), page.locator(".lede"), page.locator("#contents")]) await expect(target, `${width} by ${height}`).toBeInViewport({ ratio: 1 });
+    for (const target of [page.getByRole("heading", { level: 1 }), page.locator(".lede"), page.locator("#contents"), page.locator(".reach:visible")]) await expect(target, `${width} by ${height}`).toBeInViewport({ ratio: 1 });
   }
 });
 
@@ -226,6 +226,46 @@ test("the contents mark one place at most, and the last line leads back to them"
   await expect(page.locator("#contents")).toBeInViewport();
 });
 
+test("contact links stand in the margin on a wide screen, and under the sentence on a phone", async ({ page }, info) => {
+  await visit(page);
+  const shown = page.locator(".reach a:visible");
+  await expect(shown).toHaveText(isMobile(info) ? ["Email", "LinkedIn"] : ["Email", "LinkedIn", "GitHub"]);
+  await expect(shown.first()).toHaveAttribute("href", /^mailto:/);
+  await expect(shown.nth(1)).toHaveAttribute("href", /linkedin\.com\/in\//);
+  const top = (sel) => page.locator(sel).evaluate((el) => el.getBoundingClientRect().top);
+  if (isMobile(info)) {
+    expect(await top(".reach.inline")).toBeGreaterThan(await top(".lede"));
+    expect(await top("#contents")).toBeGreaterThan(await top(".reach.inline"));
+  } else expect(await top(".reach.aside")).toBeGreaterThan(await top(".today"));
+});
+
+for (const motion of ["reduce", "no-preference"])
+  test(`arrow keys turn the page on a wide screen only, motion ${motion}`, async ({ page }, info) => {
+    await visit(page, "light", motion);
+    const y = () => page.evaluate(() => scrollY);
+    await page.keyboard.press("ArrowRight");
+    if (isMobile(info)) {
+      await painted(page);
+      expect(await y()).toBe(0);
+      return;
+    }
+    await expect.poll(y).toBeGreaterThan(300);
+    await page.keyboard.press("ArrowLeft");
+    await expect.poll(y).toBe(0);
+    // Pressed fast, all the way to the end and back.
+    for (let i = 0; i < 60; i++) await page.keyboard.press("ArrowRight");
+    await expect.poll(() => page.evaluate(() => document.documentElement.scrollHeight - innerHeight - scrollY)).toBeLessThan(2);
+    for (let i = 0; i < 60; i++) await page.keyboard.press("ArrowLeft");
+    await expect.poll(y).toBe(0);
+    // A slider keeps its own arrow keys.
+    await page.locator("#price").evaluate((el) => el.focus({ preventScroll: true }));
+    const before = await y();
+    await page.keyboard.press("ArrowRight");
+    await painted(page);
+    expect(await y()).toBe(before);
+    await expect(page.locator("#price")).toHaveValue("91");
+  });
+
 test("the page colour can be switched and is remembered", async ({ page }) => {
   await visit(page);
   await page.getByRole("button", { name: "Dark page" }).click();
@@ -285,7 +325,7 @@ test("without JavaScript the page still holds everything", async ({ browser, bas
   const context = await browser.newContext({ javaScriptEnabled: false, viewport, isMobile: mobile });
   const page = await context.newPage();
   await page.goto(baseURL);
-  await expect(page.getByRole("heading", { level: 2 })).toHaveCount(9);
+  await expect(page.getByRole("heading", { level: 2 })).toHaveCount(8);
   await finished(page);
   await expect(page.locator("#theme")).toBeHidden();
   await page.screenshot({ path: `screenshots/${info.project.name}-no-script.png`, fullPage: true });
@@ -293,7 +333,7 @@ test("without JavaScript the page still holds everything", async ({ browser, bas
 });
 
 /* Pictures for people to look at. They fail only when the page does. */
-const SECTIONS = ["papers", "results", "proofs", "choices", "projects", "education", "awards", "contact"];
+const SECTIONS = ["papers", "results", "proofs", "projects", "education", "awards", "contact"];
 for (const theme of ["light", "dark"])
   test(`captures, ${theme}`, async ({ page }, info) => {
     test.setTimeout(120_000);
